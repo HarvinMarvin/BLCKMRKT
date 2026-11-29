@@ -27,10 +27,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #price{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;white-space:nowrap}
 #price b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:42px;line-height:1;letter-spacing:.01em}
 #price small{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+#price em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--gold);margin-top:8px;letter-spacing:.02em}
+#price em.win{color:var(--go)}#price em.lose{color:var(--risk)}
 .bot{position:fixed;left:0;right:0;bottom:0;padding:48px 18px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(rgba(18,9,20,0),#120914 46%);display:flex;flex-direction:column;gap:10px;pointer-events:none}
 .bot p{margin:0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted);min-height:38px}
 .bot p b{color:var(--ink)}.bot p .go{color:var(--go)}.bot p .risk{color:var(--risk)}
-button{pointer-events:auto;font:700 17px Inter,system-ui,sans-serif;min-height:56px;border:0;border-radius:14px;background:var(--gold);color:#2a1606;letter-spacing:.02em;cursor:pointer}
+#price{cursor:pointer}button{pointer-events:auto;font:700 17px Inter,system-ui,sans-serif;min-height:56px;border:0;border-radius:14px;background:var(--gold);color:#2a1606;letter-spacing:.02em;cursor:pointer}
 button.win{background:var(--go);color:#062b16}button.lose{background:var(--risk);color:#2a0705}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media (min-width:700px){.top,.bot{max-width:520px;margin:0 auto}}
@@ -43,10 +45,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="t"><small id="lnum">Lotto 1 di 8</small><b id="lname"></b><span class="est" id="lest"></span></div>
   <div class="tot">Margine<br><b id="tot">0 €</b></div>
 </header>
-<div id="price"><b id="pv"></b><small id="ps"></small></div>
+<div id="price"><b id="pv"></b><small id="ps"></small><em id="pc">Tocca qui per partire</em></div>
 <footer class="bot">
   <p id="msg">L'anello giallo è il prezzo che scende. Il verde cresce quando sei sotto la stima. Chi si avvicina al centro vuole comprare.</p>
-  <button id="go">Via</button>
 </footer>
 <script>
 {
@@ -126,21 +127,22 @@ function newLot() {
   phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null;
   $('limg').src = lot.img; $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
   $('lnum').textContent = `Lotto ${idx + 1} di ${LOTS}`;
-  $('go').textContent = 'Via'; $('go').className = '';
+  setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 ? 'L’anello giallo è il prezzo che scende. Il verde cresce quando sei sotto la stima. Chi scende verso il centro vuole comprare.'
-    : `Parte da <b>${eur(lot.start)}</b>. Tocca ovunque per comprare.`;
+    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire.`;
 }
-function start() { phase = 'run'; tRun = 0; $('go').className = ''; $('msg').innerHTML = 'Tocca ovunque per comprare.'; guard = performance.now() + 200; }
+const setC = (t, c) => { const e = $('pc'); e.textContent = t; e.className = c; };
+function start() { phase = 'run'; tRun = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Tocca il centro per comprare.'; guard = performance.now() + 200; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price), d = lot.est - p;
   phase = 'won'; total += d; flash = { col:[246, 196, 83], t:now };
-  $('go').textContent = d >= 0 ? `Tuo a ${eur(p)}` : `Tuo, ma sopra la stima`; $('go').className = d >= 0 ? 'win' : 'lose';
+  setC(d >= 0 ? 'Tuo' : 'Tuo, ma sopra la stima', d >= 0 ? 'win' : 'lose');
   $('msg').innerHTML = `Pagato <b>${eur(p)}</b>, stima ${eur(lot.est)}: <span class="${d >= 0 ? 'go' : 'risk'}">${d >= 0 ? '+' : '−'}${eur(Math.abs(d))}</span>. ${reveal()}`;
   done();
 }
 function lose(rv) {
   phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now };
-  $('go').textContent = `Soffiato a ${eur(r10(rv.P))}`; $('go').className = 'lose';
+  setC('Soffiato', 'lose');
   $('msg').innerHTML = `Qualcuno l’ha preso a <b>${eur(r10(rv.P))}</b>, stima ${eur(lot.est)}. ${reveal()}`;
   done();
 }
@@ -148,7 +150,7 @@ function reveal() { const real = rivals.filter(r => r.real).length, all = rivals
   return real === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Di ${all} che si avvicinavano, ${real === 1 ? 'uno voleva' : real + ' volevano'} comprare davvero.`; }
 function done() { $('tot').textContent = (total >= 0 ? '+' : '−') + eur(Math.abs(total)); guard = performance.now() + 900;
   try { navigator.vibrate && navigator.vibrate(phase === 'won' ? 30 : [60, 40, 60]); } catch (e) {}
-  setTimeout(() => { if (phase === 'won' || phase === 'lost') { $('go').textContent = idx + 1 >= LOTS ? 'Fine: rigioca' : 'Prossimo lotto'; } }, 1300); }
+  setTimeout(() => { if (phase === 'won' || phase === 'lost') setC(idx + 1 >= LOTS ? 'Tocca per rigiocare' : 'Tocca per il prossimo', ''); }, 1300); }
 function tap() {
   const n = performance.now(); if (n < guard) return;
   if (phase === 'pre') return start();
@@ -156,8 +158,9 @@ function tap() {
   if (idx + 1 >= LOTS) { idx = 0; total = 0; $('tot').textContent = '0 €'; } else idx++;
   newLot();
 }
-cv.addEventListener('pointerdown', e => { e.preventDefault(); if (phase === 'run') tap(); });
-$('go').addEventListener('click', tap);
+// si tocca solo il centro: l'anello e il piatto dentro
+function inCenter(x, y) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = (RRING + 34) * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
+addEventListener('pointerdown', e => { if (!inCenter(e.clientX, e.clientY)) return; e.preventDefault(); tap(); });
 addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); tap(); } });
 
 /* ---------- movimento dei rivali ---------- */
@@ -266,8 +269,7 @@ function frame(ts) {
   // prezzo al centro
   proj(0, 0, 0); const pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = P.y + 'px';
   $('pv').textContent = eur(r10(price));
-  if (phase === 'run') { const gl = `Compra a ${eur(r10(price))}`; if ($('go').textContent !== gl) $('go').textContent = gl; }
-  $('ps').textContent = phase === 'pre' ? 'parte da qui' : price <= lot.est ? `${eur(lot.est - r10(price))} sotto la stima` : `${eur(r10(price) - lot.est)} sopra la stima`;
+  $('ps').textContent = phase === 'pre' ? 'prezzo di partenza' : price <= lot.est ? `${eur(lot.est - r10(price))} sotto la stima` : `${eur(r10(price) - lot.est)} sopra la stima`;
   requestAnimationFrame(frame);
 }
 addEventListener('resize', size); size(); newLot(); requestAnimationFrame(frame);
