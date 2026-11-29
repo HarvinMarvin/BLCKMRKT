@@ -16,7 +16,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
-.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 18px 46px;display:flex;gap:12px;align-items:center;background:linear-gradient(#120914 52%,rgba(18,9,20,0));pointer-events:none}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 18px 28px;display:flex;gap:12px;align-items:center;background:linear-gradient(#120914 52%,rgba(18,9,20,0));pointer-events:none}
 .top img{width:64px;height:64px;object-fit:contain;flex:none;filter:drop-shadow(0 6px 12px rgba(0,0,0,.65))}
 .top .t{flex:1}
 .top small{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em}
@@ -29,8 +29,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #price small{display:block;font-size:12px;color:#f3d9a8;margin-top:4px}
 #price em{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--gold);margin-top:5px;letter-spacing:.02em}
 #price em.win{color:var(--go)}#price em.lose{color:var(--risk)}
-.bot{position:fixed;left:0;right:0;bottom:0;padding:48px 18px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(rgba(18,9,20,0),#120914 46%);display:flex;flex-direction:column;gap:10px;pointer-events:none}
-.bot p{margin:0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted);min-height:38px}
+.bot{position:fixed;left:0;right:0;bottom:0;padding:22px 18px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(rgba(18,9,20,0),#120914 40%);display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.bot p{margin:0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted)}
 .bot p b{color:var(--ink)}.bot p .go{color:var(--go)}.bot p .risk{color:var(--risk)}
 #price{cursor:pointer}#minl{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:12px;font-weight:700;color:#ffb3a6;background:rgba(18,9,20,.78);padding:3px 9px;border-radius:999px}
 .skip{align-self:center;background:none;color:var(--muted);min-height:44px;padding:0 16px;font:600 15px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}button{pointer-events:auto;font:700 17px Inter,system-ui,sans-serif;min-height:56px;border:0;border-radius:14px;background:var(--gold);color:#2a1606;letter-spacing:.02em;cursor:pointer}
@@ -121,13 +121,13 @@ function newLot() {
   const it = ITEMS[idx % ITEMS.length], est = it.est;
   lot = { ...it, start:r10(est * 1.5), floor:r10(est * .45) };
   const gap = lot.start - lot.floor, lo = lot.floor + gap * .03, hi = Math.max(lo, Math.min(lot.start - gap * .06, est * 1.2));
-  const slots = shuffle([Math.PI / 2 - .5, Math.PI / 2, Math.PI / 2 + .5, -Math.PI / 2 - .5, -Math.PI / 2, -Math.PI / 2 + .5]);
+  const slots = shuffle([Math.PI / 2 - .55, Math.PI / 2, Math.PI / 2 + .55, -Math.PI / 2 - .55, -Math.PI / 2, -Math.PI / 2 + .55, .3, Math.PI - .3]);
   const cols = shuffle(RIVAL_COL.slice());
   const nReal = [0, 1, 1, 1, 2, 2, 3][Math.floor(rnd() * 7)], nDec = [1, 2, 2, 3][Math.floor(rnd() * 4)];
   rivals = [];
   for (let i = 0; i < nReal + nDec; i++) {
     const real = i < nReal, Pk = lo + rnd() * (hi - lo);
-    rivals.push({ chased:0, push:0, hide:0, real, P:real ? Pk : lo + rnd() * (lot.start - gap * .1 - lo), peak:.55 + rnd() * .37, th:slots[i % 6] + (rnd() - .5) * .25,
+    rivals.push({ close:0, chased:0, push:0, hide:0, real, P:real ? Pk : lo + rnd() * (lot.start - gap * .1 - lo), peak:.55 + rnd() * .37, th:slots[i % 8] + (rnd() - .5) * .25,
       col:cols[i % cols.length], ph:rnd() * 6, hes:real && rnd() < .5 ? .4 + rnd() * .25 : null, rho:ROUT + 40, a:0, out:0, back:!real && rnd() < .4 });
   }
   rivals.sort((p, q) => q.P - p.P);
@@ -139,7 +139,7 @@ function newLot() {
     : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire.`;
 }
 const setC = (t, c) => { const e = $('pc'); e.textContent = t; e.className = c; };
-function start() { phase = 'run'; tRun = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Tocca il centro per comprare. Con il dito puoi scacciare chi si avvicina, ma può arrivare qualcun altro.'; guard = performance.now() + 200; }
+function start() { phase = 'run'; tRun = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Scaccia chi arriva col dito, ma può arrivarne un altro.'; guard = performance.now() + 200; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price), d = lot.est - p;
   phase = 'won'; total += d; flash = { col:[246, 196, 83], t:now };
@@ -201,26 +201,34 @@ function chase(r) {
 addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); tap(); } });
 
 /* ---------- movimento dei rivali ---------- */
+// fin dove si vede un rivale a quell'angolo: dentro lo schermo, mai sotto il titolo o il testo in basso
+let safeT = 0, safeB = 0, safeAt = 0;
+function rVis(th) {
+  if (now - safeAt > 400) { safeAt = now; safeT = document.querySelector('.top').getBoundingClientRect().bottom - 26; safeB = document.querySelector('.bot').getBoundingClientRect().top + 34; }
+  const c = Math.cos(th), sn = Math.sin(th); let lo = RRING + 60, hi = ROUT;
+  for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; proj(c * m, sn * m, 0); if (P.x > 18 && P.x < W - 18 && P.y > safeT && P.y < safeB) lo = m; else hi = m; }
+  return lo;
+}
 function stepRivals(dt) {
-  const span = ROUT - RRING - 10;
   for (const r of rivals) {
+    const RV = rVis(r.th), span = RV - RRING - 12;
     let u = clamp((lot.start - price) / (lot.start - r.P), 0, 1), tgt;
     if (phase === 'pre') u = 0;
     if (r.real) {
-      tgt = ROUT - span * Math.pow(u, 1.5);
+      tgt = RV - span * Math.pow(u, 1.5);
       if (r.hes != null && u > r.hes && u < r.hes + .16) tgt += span * .22 * Math.sin(Math.PI * (u - r.hes) / .16);
     } else {
       if (!r.out && u >= r.peak) r.out = now;
       if (r.out && r.back && now - r.out > 2600) { r.out = 0; r.back = false; r.peak = Math.min(.97, r.peak + .1); r.P = lot.floor + (r.P - lot.floor) * .6; u = clamp((lot.start - price) / (lot.start - r.P), 0, 1); }
       const uu = r.out ? r.peak * (1 - ease(clamp((now - r.out) / 1700, 0, 1))) : u;
-      tgt = ROUT - span * Math.pow(uu, 1.5);
+      tgt = RV - span * Math.pow(uu, 1.5);
     }
-    if (r.hide && now >= r.hide && r.newTh != null) { r.th = r.newTh; r.newTh = null; r.rho = Math.max(r.rho, ROUT - 20); }
-    r.push *= Math.exp(-dt * .9); tgt = Math.min(ROUT + 40, tgt + r.push);
+    if (r.hide && now >= r.hide && r.newTh != null) { r.th = r.newTh; r.newTh = null; r.rho = Math.max(r.rho, rVis(r.th) + 30); }
+    r.push *= Math.exp(-dt * .9); tgt = Math.min(RV + 70, tgt + r.push);
     if (phase === 'lost' && r === wonBy) tgt = RRING;
     tgt += 10 * Math.sin(now / 700 + r.ph);
     r.rho += (tgt - r.rho) * Math.min(1, dt * (phase === 'lost' && r === wonBy ? 10 : r.push > 30 ? 12 : 3.2));
-    const vis = phase === 'pre' || now < r.hide ? 0 : clamp((ROUT + 10 - r.rho) / 90, 0, 1);
+    const vis = phase === 'pre' || now < r.hide ? 0 : clamp((RV + 20 - r.rho) / 45, 0, 1); r.close = clamp(1 - (r.rho - RRING) / Math.max(1, span), 0, 1);
     r.a += (vis - r.a) * Math.min(1, dt * 4);
     r.th += Math.sin(now / 1900 + r.ph) * .0009;
   }
@@ -339,6 +347,12 @@ function frame(ts) {
     ctx.globalCompositeOperation = 'multiply';
     const gm = ctx.createLinearGradient(0, oy, 0, oy + rr); gm.addColorStop(0, 'rgba(255,255,255,1)'); gm.addColorStop(.3, 'rgba(110,52,90,1)'); gm.addColorStop(1, 'rgba(26,9,28,1)');
     ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy, rr * 2, rr); ctx.restore(); }
+
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const r of rivals) { if (r.a < .2 || r.close < .2) continue; const c = (r.close - .2) / .8, [R, G, B] = r.col, hw = .1 + .32 * c, pul = .7 + .3 * Math.sin(now / (260 - 180 * c));
+    ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = `rgba(${R},${G},${B},${.25 * c * r.a})`; ctx.lineWidth = (16 + 14 * c) * sc; ctx.stroke();
+    ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = `rgba(${Math.min(255, R + 60)},${Math.min(255, G + 60)},${Math.min(255, B + 60)},${(.5 + .5 * c) * pul * r.a})`; ctx.lineWidth = (3 + 4 * c) * sc; ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over';
 
   // prezzo al centro
   { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = (P.y + RRING * s0 * .02) + 'px'; }
