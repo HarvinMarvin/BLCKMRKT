@@ -116,7 +116,7 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 const RIVAL_COL = [[110, 236, 255], [255, 110, 214], [170, 150, 255], [235, 245, 255], [120, 255, 176]];
 
 /* ---------- lotto e rivali ---------- */
-let idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
+let shock = 0, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
 function newLot() {
   const it = ITEMS[idx % ITEMS.length], est = it.est;
   lot = { ...it, start:r10(est * 1.5), floor:r10(est * .45) };
@@ -142,7 +142,7 @@ const setC = (t, c) => { const e = $('pc'); e.textContent = t; e.className = c; 
 function start() { phase = 'run'; tRun = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Scaccia chi arriva col dito, ma può arrivarne un altro.'; guard = performance.now() + 200; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price), d = lot.est - p;
-  phase = 'won'; total += d; flash = { col:[246, 196, 83], t:now };
+  phase = 'won'; total += d; flash = { col:[246, 196, 83], t:now }; shock = now;
   setC(d >= 0 ? 'Tuo' : 'Tuo, ma sopra la stima', d >= 0 ? 'win' : 'lose');
   $('msg').innerHTML = `Pagato <b>${eur(p)}</b>, stima ${eur(lot.est)}: <span class="${d >= 0 ? 'go' : 'risk'}">${d >= 0 ? '+' : '−'}${eur(Math.abs(d))}</span>. ${reveal()}`;
   done();
@@ -248,7 +248,7 @@ function frame(ts) {
     else if (tRun >= DUR) { price = lot.floor; endMin(); }
   }
   stepRivals(dt);
-  const t = now / 1000;
+  const t = now / 1000; if (shock && now - shock > 1700) shock = 0;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
   // aloni dei rivali sotto i pannelli
@@ -272,8 +272,10 @@ function frame(ts) {
       const q = (da * tl.rc / 95) ** 2 + ((tl.rc - r.rho) / 70) ** 2, v = r.a * Math.exp(-q);
       if (v > g) { g = v; gc = r.col; } }
     const wave = Math.sin(t * 1.25 - tl.rc * .013 + tl.ac * 2) * .5 + Math.sin(t * .7 + tl.ac * 5 + tl.ring) * .25;
-    const phi = .32 + .2 * wave + .55 * g + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2));
-    const lift = (tl.rc - RIN) * .3 + 10 * wave + 64 * g + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2));
+    let sk = 0; if (shock) { const e = (now - shock) / 1000;
+      for (const [d, amp] of [[0, 1], [.22, .45]]) { const R0 = RIN - 40 + 640 * Math.max(0, e - d); if (e > d) sk += amp * Math.exp(-(((tl.rc - R0) / 46) ** 2)) * (1 - .45 * (tl.rc - RIN) / (ROUT - RIN)); } }
+    const phi = .32 + .2 * wave + .55 * g + .75 * sk + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2));
+    const lift = (tl.rc - RIN) * .3 + 10 * wave + 64 * g + 95 * sk + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2));
     const cph = Math.cos(phi), sph = Math.sin(phi);
     const rad = d => tl.rc + (d - tl.rc) * cph, zz = d => (d - tl.rc) * sph + lift;
     const ri = rad(tl.r0), ro = rad(tl.r1), zi = zz(tl.r0), zo = zz(tl.r1);
@@ -291,6 +293,7 @@ function frame(ts) {
     let [R, G, B] = hsl(hue, 80 - 14 * out, 9 + 36 * Math.max(0, dot) * (1 - out * .3));
     if (gc) { const m = Math.min(1, g * 1.35), k = .55 + .45 * Math.max(0, dot); R += (gc[0] * k - R) * m; G += (gc[1] * k - G) * m; B += (gc[2] * k - B) * m; }
     if (fl && flash) { const m = fl * .7 * Math.exp(-(((tl.rc - RIN) / 160) ** 2)); R += (flash.col[0] - R) * m; G += (flash.col[1] - G) * m; B += (flash.col[2] - B) * m; }
+    if (sk > .01) { const m = Math.min(1, sk * .8); R += (255 - R) * m; G += (236 - G) * m; B += (170 - B) * m; }
     R = Math.min(255, R + spec * 140); G = Math.min(255, G + spec * 120); B = Math.min(255, B + spec * 70);
     ctx.fillStyle = `rgba(${R | 0},${G | 0},${B | 0},${.9 - out * .25})`;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fill();
