@@ -48,7 +48,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="minl"></div>
 <div id="price"><b id="pv"></b><small id="ps"></small><em id="pc">Tocca qui per partire</em></div>
 <footer class="bot">
-  <p id="msg">L’anello giallo è il prezzo: si mangia fino alla tacca rossa del minimo. Il verde cresce quando sei sotto la stima. Chi scende verso il centro vuole comprare.</p>
+  <p id="msg">L’anello giallo è il prezzo: si mangia fino alla zona rossa. Al minimo l’asta finisce. Il verde cresce quando sei sotto la stima. Chi scende verso il centro vuole comprare.</p>
   <button class="skip" id="skip">Salta questo lotto</button>
 </footer>
 <script>
@@ -116,7 +116,7 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 const RIVAL_COL = [[110, 236, 255], [255, 110, 214], [170, 150, 255], [235, 245, 255], [120, 255, 176]];
 
 /* ---------- lotto e rivali ---------- */
-let atMin = false, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
+let idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
 function newLot() {
   const it = ITEMS[idx % ITEMS.length], est = it.est;
   lot = { ...it, start:r10(est * 1.5), floor:r10(est * .45) };
@@ -131,11 +131,11 @@ function newLot() {
       col:cols[i % cols.length], ph:rnd() * 6, hes:real && rnd() < .5 ? .4 + rnd() * .25 : null, rho:ROUT + 40, a:0, out:0, back:!real && rnd() < .4 });
   }
   rivals.sort((p, q) => q.P - p.P);
-  phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null; atMin = false; $('skip').hidden = false;
+  phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null; $('skip').hidden = false;
   limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
   $('lnum').textContent = `Lotto ${idx + 1} di ${LOTS}`;
   setC('Tocca qui per partire', '');
-  $('msg').innerHTML = idx === 0 ? 'L’anello giallo è il prezzo: si mangia fino alla tacca rossa del minimo. Il verde cresce quando sei sotto la stima. Chi scende verso il centro vuole comprare.'
+  $('msg').innerHTML = idx === 0 ? 'L’anello giallo è il prezzo: si mangia fino alla zona rossa. Al minimo l’asta finisce. Il verde cresce quando sei sotto la stima. Chi scende verso il centro vuole comprare.'
     : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire.`;
 }
 const setC = (t, c) => { const e = $('pc'); e.textContent = t; e.className = c; };
@@ -153,6 +153,9 @@ function lose(rv) {
   $('msg').innerHTML = `Qualcuno l’ha preso a <b>${eur(r10(rv.P))}</b>, stima ${eur(lot.est)}. ${reveal()}`;
   done();
 }
+function endMin() {
+  phase = 'end'; flash = { col:[255, 107, 94], t:now }; setC('Invenduto', 'lose');
+  $('msg').innerHTML = `Arrivato al minimo: nessuno l’ha preso. ${reveal()}`; done(); }
 function skip() {
   if (phase !== 'pre' && phase !== 'run') return; const was = phase; phase = 'skip'; $('skip').hidden = true; setC('Saltato', '');
   $('msg').innerHTML = `Lotto saltato. ${was === 'pre' ? '' : reveal()}`; done(); }
@@ -160,7 +163,7 @@ function reveal() { const real = rivals.filter(r => r.real).length, all = rivals
   return real === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Di ${all} che si avvicinavano, ${real === 1 ? 'uno voleva' : real + ' volevano'} comprare davvero.`; }
 function done() { $('tot').textContent = (total >= 0 ? '+' : '−') + eur(Math.abs(total)); guard = performance.now() + 900;
   try { phase !== 'skip' && navigator.vibrate && navigator.vibrate(phase === 'won' ? 30 : [60, 40, 60]); } catch (e) {}
-  $('skip').hidden = true; setTimeout(() => { if (phase === 'won' || phase === 'lost' || phase === 'skip') setC(idx + 1 >= LOTS ? 'Tocca per rigiocare' : 'Tocca per il prossimo', ''); }, 1300); }
+  $('skip').hidden = true; setTimeout(() => { if (phase === 'won' || phase === 'lost' || phase === 'skip' || phase === 'end') setC(idx + 1 >= LOTS ? 'Tocca per rigiocare' : 'Tocca per il prossimo', ''); }, 1300); }
 function tap() {
   const n = performance.now(); if (n < guard) return;
   if (phase === 'pre') return start();
@@ -242,7 +245,7 @@ function frame(ts) {
   if (phase === 'run') {
     tRun += dt; price = lot.start - (lot.start - lot.floor) * clamp(tRun / DUR, 0, 1);
     const top = rivals.find(r => r.real); if (top && price <= top.P) { price = top.P; lose(top); }
-    else if (tRun >= DUR && !atMin) { atMin = true; setC('Al minimo: tocca per comprare', ''); }
+    else if (tRun >= DUR) { price = lot.floor; endMin(); }
   }
   stepRivals(dt);
   const t = now / 1000;
@@ -318,12 +321,18 @@ function frame(ts) {
 
   ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(246,196,83,.16)'; ctx.lineWidth = 13 * sc; ctx.stroke();
   const f = clamp((price - lot.floor) / (lot.start - lot.floor), 0, 1), TOP = Math.PI / 2, BASE = -Math.PI / 2;
-  if (f > .001) { ring(RRING, BASE, BASE - f * Math.PI * 2); ctx.strokeStyle = phase === 'lost' ? `rgb(${wonBy.col.join(',')})` : '#f6c453'; ctx.lineWidth = 13 * sc; ctx.stroke(); }
+  const ZONE = .1, zp = .55 + .45 * Math.sin(now / (f < ZONE ? 110 : 600));
+  ring(RRING, BASE - ZONE * Math.PI * 2, BASE); ctx.strokeStyle = `rgba(255,90,74,${.28 + .12 * zp})`; ctx.lineWidth = 13 * sc; ctx.stroke();
+  ring(RRING + 11, BASE - ZONE * Math.PI * 2, BASE); ctx.strokeStyle = 'rgba(255,110,94,.7)'; ctx.lineWidth = 2 * sc; ctx.stroke();
+  ring(RRING - 11, BASE - ZONE * Math.PI * 2, BASE); ctx.stroke();
+  if (f > .001 && f < ZONE && phase === 'run') { ring(RRING, BASE, BASE - f * Math.PI * 2); ctx.strokeStyle = `rgb(255,${90 + 60 * zp | 0},74)`; ctx.lineWidth = 15 * sc; ctx.stroke(); }
+  else if (f > .001) { ring(RRING, BASE, BASE - f * Math.PI * 2); ctx.strokeStyle = phase === 'lost' ? `rgb(${wonBy.col.join(',')})` : '#f6c453'; ctx.lineWidth = 13 * sc; ctx.stroke(); }
   // tacca della stima
   { // tacca del minimo: lì finisce la linea gialla
-    const a = BASE, pul = atMin ? .5 + .5 * Math.sin(now / 140) : 0;
+    const a = BASE, pul = f < ZONE && phase === 'run' ? .5 + .5 * Math.sin(now / 110) : 0;
     proj(Math.cos(a) * (RRING - 15), Math.sin(a) * (RRING - 15), 0); const ax = P.x, ay = P.y; proj(Math.cos(a) * (RRING + 15), Math.sin(a) * (RRING + 15), 0);
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P.x, P.y); ctx.strokeStyle = `rgba(255,${120 + 80 * pul | 0},${100 + 80 * pul | 0},1)`; ctx.lineWidth = (5 + 3 * pul) * sc; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P.x, P.y); ctx.strokeStyle = `rgba(255,${120 + 80 * pul | 0},${100 + 80 * pul | 0},1)`; ctx.lineWidth = (7 + 4 * pul) * sc; ctx.stroke();
+    { proj(Math.cos(a) * RRING, Math.sin(a) * RRING, 0); const rad = (22 + 14 * pul) * sc; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, rad); g.addColorStop(0, `rgba(255,120,100,${.6 + .3 * pul})`); g.addColorStop(1, 'rgba(255,90,74,0)'); ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); ctx.globalCompositeOperation = 'source-over'; }
     proj(0, -(RRING + 40), 0); const ml = $('minl'); ml.style.left = P.x + 'px'; ml.style.top = P.y + 'px'; }
   { const fe = clamp((lot.est - lot.floor) / (lot.start - lot.floor), 0, 1), a = BASE - fe * Math.PI * 2;
     proj(Math.cos(a) * (RRING - 11), Math.sin(a) * (RRING - 11), 0); const ax = P.x, ay = P.y; proj(Math.cos(a) * (RRING + 11), Math.sin(a) * (RRING + 11), 0);
