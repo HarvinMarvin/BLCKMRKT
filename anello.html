@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .top b{display:block;font-size:16px;line-height:1.25;font-weight:600}
 .top .est{font-size:14px;color:var(--gold);font-weight:600}
 .top .tot{flex:none;text-align:right;font-size:12px;color:var(--muted)}
-.top .tot b{font-size:16px;color:var(--ink)}
+.top .tot b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}.top .tot b.live{color:var(--go)}
 #price{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;white-space:nowrap}
 #price b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:42px;line-height:1;letter-spacing:.01em}
 #price small{display:block;font-size:12px;color:var(--muted);margin-top:6px}
@@ -269,6 +269,9 @@ function frame(ts) {
   // prezzo al centro
   proj(0, 0, 0); const pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = P.y + 'px';
   $('pv').textContent = eur(r10(price));
+  { // sotto la stima il margine sale in tempo reale
+    const live = phase === 'run' && price < lot.est, v = total + (live ? lot.est - r10(price) : 0), tt = $('tot'), txt = (v >= 0 ? '+' : '−') + eur(Math.abs(v));
+    if (tt.textContent !== txt) tt.textContent = txt; tt.className = live ? 'live' : ''; }
   $('ps').textContent = phase === 'pre' ? 'prezzo di partenza' : price <= lot.est ? `${eur(lot.est - r10(price))} sotto la stima` : `${eur(r10(price) - lot.est)} sopra la stima`;
   requestAnimationFrame(frame);
 }
