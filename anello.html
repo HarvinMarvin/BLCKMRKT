@@ -116,7 +116,9 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 const RIVAL_COL = [[110, 236, 255], [255, 110, 214], [170, 150, 255], [235, 245, 255], [120, 255, 176]];
 
 /* ---------- lotto e rivali ---------- */
-const SHOCK_T = 2.6; let shock = 0, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
+const SHOCK_T = 2.6, shEnv = u => Math.min(1, u / .06) * (u > .72 ? ease((1 - u) / .28) : 1);
+let calm = 0, calmTo = 0; // 1 = tessere giù e ferme, pronte per il prossimo lotto
+ let shock = 0, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
 function newLot() {
   const it = ITEMS[idx % ITEMS.length], est = it.est;
   lot = { ...it, start:r10(est * 1.5), floor:r10(est * .45) };
@@ -139,7 +141,7 @@ function newLot() {
     : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire.`;
 }
 const setC = (t, c) => { const e = $('pc'); e.textContent = t; e.className = c; };
-function start() { phase = 'run'; tRun = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Scaccia chi arriva col dito, ma può arrivarne un altro.'; guard = performance.now() + 200; }
+function start() { phase = 'run'; tRun = 0; calmTo = 0; setC('Tocca qui per comprare', ''); $('msg').innerHTML = 'Scaccia chi arriva col dito, ma può arrivarne un altro.'; guard = performance.now() + 200; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price), d = lot.est - p;
   phase = 'won'; total += d; flash = { col:[246, 196, 83], t:now }; shock = now;
@@ -161,7 +163,7 @@ function skip() {
   $('msg').innerHTML = `Lotto saltato. ${was === 'pre' ? '' : reveal()}`; done(); }
 function reveal() { const real = rivals.filter(r => r.real).length, all = rivals.length;
   return real === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Di ${all} che si avvicinavano, ${real === 1 ? 'uno voleva' : real + ' volevano'} comprare davvero.`; }
-function done() { $('tot').textContent = (total >= 0 ? '+' : '−') + eur(Math.abs(total)); guard = performance.now() + 900;
+function done() { calmTo = 1; $('tot').textContent = (total >= 0 ? '+' : '−') + eur(Math.abs(total)); guard = performance.now() + 900;
   try { phase !== 'skip' && navigator.vibrate && navigator.vibrate(phase === 'won' ? 30 : [60, 40, 60]); } catch (e) {}
   $('skip').hidden = true; setTimeout(() => { if (phase === 'won' || phase === 'lost' || phase === 'skip' || phase === 'end') setC(idx + 1 >= LOTS ? 'Tocca per rigiocare' : 'Tocca per il prossimo', ''); }, 1300); }
 function tap() {
@@ -231,7 +233,7 @@ function stepRivals(dt) {
     if (phase === 'lost' && r === wonBy) tgt = RRING;
     tgt += 10 * Math.sin(now / 700 + r.ph);
     r.rho += (tgt - r.rho) * Math.min(1, dt * (phase === 'lost' && r === wonBy ? 10 : r.push > 30 ? 12 : 3.2));
-    const vis = phase === 'pre' || now < r.hide ? 0 : clamp((RV + 20 - r.rho) / 45, 0, 1); r.close = clamp(1 - (r.rho - RRING) / Math.max(1, span), 0, 1);
+    const vis = phase === 'pre' || now < r.hide || calmTo === 1 && !(phase === 'lost' && r === wonBy && now - flash.t < 700) ? 0 : clamp((RV + 20 - r.rho) / 45, 0, 1); r.close = clamp(1 - (r.rho - RRING) / Math.max(1, span), 0, 1);
     r.a += (vis - r.a) * Math.min(1, dt * 4);
     r.th += Math.sin(now / 1900 + r.ph) * .0009;
   }
@@ -248,6 +250,7 @@ function frame(ts) {
     else if (tRun >= DUR) { price = lot.floor; endMin(); }
   }
   stepRivals(dt);
+  calm += (calmTo - calm) * Math.min(1, dt * 1.8);
   const t = now / 1000; if (shock && now - shock > SHOCK_T * 1000) shock = 0;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
@@ -273,10 +276,10 @@ function frame(ts) {
       if (v > g) { g = v; gc = r.col; } }
     const wave = Math.sin(t * 1.25 - tl.rc * .013 + tl.ac * 2) * .5 + Math.sin(t * .7 + tl.ac * 5 + tl.ring) * .25;
     let sk = 0; if (shock) { // onda dorata morbida: scorre lenta dal centro verso fuori, solo luce
-      const e = (now - shock) / 1000, u = clamp(e / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * (1 - Math.pow(1 - u, 2.2));
-      sk = Math.exp(-(((tl.rc - R0) / 110) ** 2)) * Math.sin(Math.PI * u) ** 1.5; }
-    const phi = .32 + .2 * wave + .55 * g + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2));
-    const lift = (tl.rc - RIN) * .3 + 10 * wave + 64 * g + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2));
+      const e = (now - shock) / 1000, u = clamp(e / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * Math.sin(u * Math.PI / 2);
+      sk = Math.exp(-(((tl.rc - R0) / 110) ** 2)) * shEnv(u); }
+    const live = 1 - calm, phi = (.32 + .2 * wave + .55 * g + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2))) * live + .1 * calm;
+    const lift = ((tl.rc - RIN) * .3 + 10 * wave + 64 * g + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2))) * live;
     const cph = Math.cos(phi), sph = Math.sin(phi);
     const rad = d => tl.rc + (d - tl.rc) * cph, zz = d => (d - tl.rc) * sph + lift;
     const ri = rad(tl.r0), ro = rad(tl.r1), zi = zz(tl.r0), zo = zz(tl.r1);
@@ -302,7 +305,7 @@ function frame(ts) {
 
   const ring = (r, a0, a1, z) => { ctx.beginPath(); const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) * 26));
     for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; proj(Math.cos(a) * r, Math.sin(a) * r, z || 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); } };
-  if (shock) { const u = clamp((now - shock) / 1000 / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * (1 - Math.pow(1 - u, 2.2)), env = Math.sin(Math.PI * u) ** 1.5;
+  if (shock) { const u = clamp((now - shock) / 1000 / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * Math.sin(u * Math.PI / 2), env = shEnv(u);
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     for (const [wd, al] of [[90, .10], [40, .14], [10, .22]]) { ring(R0, 0, Math.PI * 2, 30); ctx.strokeStyle = `rgba(255,206,112,${al * env})`; ctx.lineWidth = wd * K; ctx.stroke(); }
     ctx.globalCompositeOperation = 'source-over'; }
