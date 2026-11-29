@@ -116,7 +116,7 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 const RIVAL_COL = [[110, 236, 255], [255, 110, 214], [170, 150, 255], [235, 245, 255], [120, 255, 176]];
 
 /* ---------- lotto e rivali ---------- */
-let shock = 0, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
+const SHOCK_T = 2.6; let shock = 0, idx = 0, total = 0, phase = 'pre', lot = null, rivals = [], tRun = 0, price = 0, guard = 0, flash = null, wonBy = null;
 function newLot() {
   const it = ITEMS[idx % ITEMS.length], est = it.est;
   lot = { ...it, start:r10(est * 1.5), floor:r10(est * .45) };
@@ -248,7 +248,7 @@ function frame(ts) {
     else if (tRun >= DUR) { price = lot.floor; endMin(); }
   }
   stepRivals(dt);
-  const t = now / 1000; if (shock && now - shock > 1700) shock = 0;
+  const t = now / 1000; if (shock && now - shock > SHOCK_T * 1000) shock = 0;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
   // aloni dei rivali sotto i pannelli
@@ -272,10 +272,11 @@ function frame(ts) {
       const q = (da * tl.rc / 95) ** 2 + ((tl.rc - r.rho) / 70) ** 2, v = r.a * Math.exp(-q);
       if (v > g) { g = v; gc = r.col; } }
     const wave = Math.sin(t * 1.25 - tl.rc * .013 + tl.ac * 2) * .5 + Math.sin(t * .7 + tl.ac * 5 + tl.ring) * .25;
-    let sk = 0; if (shock) { const e = (now - shock) / 1000;
-      for (const [d, amp] of [[0, 1], [.22, .45]]) { const R0 = RIN - 40 + 640 * Math.max(0, e - d); if (e > d) sk += amp * Math.exp(-(((tl.rc - R0) / 46) ** 2)) * (1 - .45 * (tl.rc - RIN) / (ROUT - RIN)); } }
-    const phi = .32 + .2 * wave + .55 * g + .75 * sk + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2));
-    const lift = (tl.rc - RIN) * .3 + 10 * wave + 64 * g + 95 * sk + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2));
+    let sk = 0; if (shock) { // onda dorata morbida: scorre lenta dal centro verso fuori, solo luce
+      const e = (now - shock) / 1000, u = clamp(e / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * (1 - Math.pow(1 - u, 2.2));
+      sk = Math.exp(-(((tl.rc - R0) / 110) ** 2)) * Math.sin(Math.PI * u) ** 1.5; }
+    const phi = .32 + .2 * wave + .55 * g + fl * .25 * Math.exp(-(((tl.rc - RIN) / 120) ** 2));
+    const lift = (tl.rc - RIN) * .3 + 10 * wave + 64 * g + fl * 30 * Math.exp(-(((tl.rc - RIN) / 90) ** 2));
     const cph = Math.cos(phi), sph = Math.sin(phi);
     const rad = d => tl.rc + (d - tl.rc) * cph, zz = d => (d - tl.rc) * sph + lift;
     const ri = rad(tl.r0), ro = rad(tl.r1), zi = zz(tl.r0), zo = zz(tl.r1);
@@ -293,12 +294,18 @@ function frame(ts) {
     let [R, G, B] = hsl(hue, 80 - 14 * out, 9 + 36 * Math.max(0, dot) * (1 - out * .3));
     if (gc) { const m = Math.min(1, g * 1.35), k = .55 + .45 * Math.max(0, dot); R += (gc[0] * k - R) * m; G += (gc[1] * k - G) * m; B += (gc[2] * k - B) * m; }
     if (fl && flash) { const m = fl * .7 * Math.exp(-(((tl.rc - RIN) / 160) ** 2)); R += (flash.col[0] - R) * m; G += (flash.col[1] - G) * m; B += (flash.col[2] - B) * m; }
-    if (sk > .01) { const m = Math.min(1, sk * .8); R += (255 - R) * m; G += (236 - G) * m; B += (170 - B) * m; }
+    if (sk > .01) { const m = sk * .5; R += (255 - R) * m; G += (214 - G) * m; B += (128 - B) * m; }
     R = Math.min(255, R + spec * 140); G = Math.min(255, G + spec * 120); B = Math.min(255, B + spec * 70);
     ctx.fillStyle = `rgba(${R | 0},${G | 0},${B | 0},${.9 - out * .25})`;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fill();
   }
 
+  const ring = (r, a0, a1, z) => { ctx.beginPath(); const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) * 26));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; proj(Math.cos(a) * r, Math.sin(a) * r, z || 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); } };
+  if (shock) { const u = clamp((now - shock) / 1000 / SHOCK_T, 0, 1), R0 = RIN - 60 + (ROUT - RIN + 120) * (1 - Math.pow(1 - u, 2.2)), env = Math.sin(Math.PI * u) ** 1.5;
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [wd, al] of [[90, .10], [40, .14], [10, .22]]) { ring(R0, 0, Math.PI * 2, 30); ctx.strokeStyle = `rgba(255,206,112,${al * env})`; ctx.lineWidth = wd * K; ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over'; }
   ctx.globalCompositeOperation = 'lighter';
   for (const r of rivals) { if (r.a < .05) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 40), rad = 46 * s, [R, G, B] = r.col;
     const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, rad); g.addColorStop(0, `rgba(255,255,255,${.55 * r.a})`); g.addColorStop(.25, `rgba(${R},${G},${B},${.5 * r.a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
@@ -315,8 +322,6 @@ function frame(ts) {
   ctx.globalCompositeOperation = 'source-over';
 
   // centro: piatto scuro, anello giallo del prezzo, semianello verde del margine
-  const ring = (r, a0, a1, z) => { ctx.beginPath(); const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) * 26));
-    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; proj(Math.cos(a) * r, Math.sin(a) * r, z || 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); } };
   ring(RRING + 26, 0, Math.PI * 2); ctx.closePath();
   { const s = proj(0, 0, 0), g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, (RRING + 26) * s);
     g.addColorStop(0, '#24122a'); g.addColorStop(1, '#0d060f'); ctx.fillStyle = g; ctx.fill(); }
