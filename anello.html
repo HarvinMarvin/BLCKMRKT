@@ -24,9 +24,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .top .est{font-size:14px;color:var(--gold);font-weight:600}
 .top .tot{flex:none;text-align:right;font-size:12px;color:var(--muted)}
 .top .tot b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}.top .tot b.live{color:var(--go)}
-#price{position:fixed;left:50%;top:50%;transform:translate(-50%,0);text-align:center;pointer-events:none;white-space:nowrap;text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.8)}
-#price b{display:block;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:38px;line-height:1;letter-spacing:.01em}
-#price small{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+#price{position:fixed;left:50%;top:50%;transform:translate(-50%,0);text-align:center;pointer-events:none;white-space:nowrap;mix-blend-mode:screen}
+#price b{display:block;color:#fff1d6;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:46px;line-height:1;letter-spacing:.01em}
+#price small{display:block;font-size:13px;color:#f3d9a8;margin-top:6px}
 #price em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--gold);margin-top:8px;letter-spacing:.02em}
 #price em.win{color:var(--go)}#price em.lose{color:var(--risk)}
 .bot{position:fixed;left:0;right:0;bottom:0;padding:48px 18px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(rgba(18,9,20,0),#120914 46%);display:flex;flex-direction:column;gap:10px;pointer-events:none}
@@ -159,21 +159,22 @@ function tap() {
 }
 // si tocca solo il centro: l'anello e il piatto dentro
 function inCenter(x, y) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = (RRING + 34) * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
-let sw = null;
-addEventListener('pointerdown', e => { if (inCenter(e.clientX, e.clientY)) { e.preventDefault(); tap(); return; } if (phase === 'run') sw = { x:e.clientX, y:e.clientY, used:false }; });
-addEventListener('pointermove', e => { if (!sw || sw.used || phase !== 'run') return;
-  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) < 26) return;
+let sw = null; const bursts = [], trail = [];
+addEventListener('pointerdown', e => { if (inCenter(e.clientX, e.clientY)) { e.preventDefault(); tap(); return; } if (phase === 'run') { sw = { x:e.clientX, y:e.clientY, used:false }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
+addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now }); if (sw.used || phase !== 'run') return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) < 14) return;
   const c = proj(0, 0, 0), ox = P.x, oy = P.y; let best = null, bd = 1e9;
   for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y);
-    const ux = P.x - ox, uy = P.y - oy; if (d < 120 * s && d < bd && dx * ux + dy * uy > 0) { bd = d; best = r; } }
+    const ux = P.x - ox, uy = P.y - oy; if (d < 170 * s && d < bd) { bd = d; best = r; } }
   sw.used = true; if (best) chase(best); });
 addEventListener('pointerup', () => { sw = null; });
 addEventListener('pointercancel', () => { sw = null; });
 // scacci chi si avvicina: arretra e riappare da un'altra parte. Ma a volte arriva qualcun altro.
 function chase(r) {
   const gap = lot.start - lot.floor, lo = lot.floor + gap * .03;
-  if (r.chased >= 2) { r.push = -40; return; }   // a tre non si lascia più spaventare
-  r.chased++; r.push = (ROUT - RRING) * .55; r.hide = now + 650;
+  if (r.chased >= 2) { r.push = -40; bursts.push({ x:Math.cos(r.th) * r.rho, y:Math.sin(r.th) * r.rho, col:[255, 107, 94], t:now }); return; }   // a tre non si lascia più spaventare
+  bursts.push({ x:Math.cos(r.th) * r.rho, y:Math.sin(r.th) * r.rho, col:r.col, t:now });
+  r.chased++; r.rho = Math.min(ROUT + 30, r.rho + 140); r.push = (ROUT - RRING) * .6; r.hide = now + 420;
   r.newTh = r.th + Math.PI + (rnd() - .5) * .9;
   if (r.real) r.P = Math.max(lo, r.P - gap * (.05 + rnd() * .07));
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
@@ -206,7 +207,7 @@ function stepRivals(dt) {
     r.push *= Math.exp(-dt * .9); tgt = Math.min(ROUT + 40, tgt + r.push);
     if (phase === 'lost' && r === wonBy) tgt = RRING;
     tgt += 10 * Math.sin(now / 700 + r.ph);
-    r.rho += (tgt - r.rho) * Math.min(1, dt * (phase === 'lost' && r === wonBy ? 10 : r.push > 30 ? 7 : 3.2));
+    r.rho += (tgt - r.rho) * Math.min(1, dt * (phase === 'lost' && r === wonBy ? 10 : r.push > 30 ? 12 : 3.2));
     const vis = phase === 'pre' || now < r.hide ? 0 : clamp((ROUT + 10 - r.rho) / 90, 0, 1);
     r.a += (vis - r.a) * Math.min(1, dt * 4);
     r.th += Math.sin(now / 1900 + r.ph) * .0009;
@@ -232,7 +233,7 @@ function frame(ts) {
   for (const r of rivals) { if (r.a < .02) continue;
     const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), rad = 150 * s;
     const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, rad); const [R, G, B] = r.col;
-    g.addColorStop(0, `rgba(${R},${G},${B},${.38 * r.a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    g.addColorStop(0, `rgba(${R},${G},${B},${.62 * r.a})`); g.addColorStop(.45, `rgba(${R},${G},${B},${.22 * r.a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
     ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); }
   { const s = proj(0, 0, 0), rad = (RRING + 120) * s, g = ctx.createRadialGradient(P.x, P.y, rad * .2, P.x, P.y, rad);
     g.addColorStop(0, 'rgba(246,196,83,.22)'); g.addColorStop(1, 'rgba(246,196,83,0)'); ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); }
@@ -272,6 +273,21 @@ function frame(ts) {
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fill();
   }
 
+  ctx.globalCompositeOperation = 'lighter';
+  for (const r of rivals) { if (r.a < .05) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 40), rad = 46 * s, [R, G, B] = r.col;
+    const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, rad); g.addColorStop(0, `rgba(255,255,255,${.55 * r.a})`); g.addColorStop(.25, `rgba(${R},${G},${B},${.5 * r.a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); }
+  for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i], u = (now - b.t) / 650; if (u >= 1) { bursts.splice(i, 1); continue; }
+    const s = proj(b.x, b.y, 30), rad = (40 + 220 * ease(u)) * s, [R, G, B] = b.col, a = 1 - u;
+    const g = ctx.createRadialGradient(P.x, P.y, rad * .55, P.x, P.y, rad); g.addColorStop(0, `rgba(${R},${G},${B},0)`); g.addColorStop(.7, `rgba(255,255,255,${.75 * a})`); g.addColorStop(.85, `rgba(${R},${G},${B},${.6 * a})`); g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+    ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); }
+  if (trail.length > 1) { while (trail.length && now - trail[0].t > 280) trail.shift();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 1; i < trail.length; i++) { const a = 1 - (now - trail[i].t) / 280; if (a <= 0) continue;
+      ctx.beginPath(); ctx.moveTo(trail[i - 1].x, trail[i - 1].y); ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.strokeStyle = `rgba(255,236,190,${.22 * a})`; ctx.lineWidth = 26 * a; ctx.stroke(); ctx.strokeStyle = `rgba(255,255,255,${.9 * a})`; ctx.lineWidth = 4 * a; ctx.stroke(); } }
+  ctx.globalCompositeOperation = 'source-over';
+
   // centro: piatto scuro, anello giallo del prezzo, semianello verde del margine
   const ring = (r, a0, a1, z) => { ctx.beginPath(); const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) * 26));
     for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; proj(Math.cos(a) * r, Math.sin(a) * r, z || 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); } };
@@ -279,11 +295,17 @@ function frame(ts) {
   { const s = proj(0, 0, 0), g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, (RRING + 26) * s);
     g.addColorStop(0, '#24122a'); g.addColorStop(1, '#0d060f'); ctx.fillStyle = g; ctx.fill(); }
   const sc = proj(0, 0, 0); ctx.lineCap = 'round';
-  if (limg.complete && limg.naturalWidth) { const ox = P.x, oy = P.y, box = (RRING - 12) * 2 * sc * .74, k = Math.min(box / limg.naturalWidth, box / limg.naturalHeight), w = limg.naturalWidth * k, h = limg.naturalHeight * k;
-    ctx.save(); ring(RRING - 8, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-    ctx.globalAlpha = phase === 'pre' ? .95 : .8; ctx.drawImage(limg, ox - w / 2, oy - h * .74, w, h); ctx.globalAlpha = 1;
-    const gd = ctx.createLinearGradient(0, oy - RRING * sc * .1, 0, oy + RRING * sc); gd.addColorStop(0, 'rgba(13,6,15,0)'); gd.addColorStop(.35, 'rgba(13,6,15,.72)'); gd.addColorStop(1, 'rgba(13,6,15,.9)');
-    ctx.fillStyle = gd; ctx.fillRect(ox - RRING * sc, oy - RRING * sc * .1, RRING * sc * 2, RRING * sc * 1.2); ctx.restore(); proj(0, 0, 0); }
+  if (limg.complete && limg.naturalWidth) { // l'oggetto grande al centro, tagliato dal cerchio, fuso con la luce dell'arena
+    const ox = P.x, oy = P.y, rr = RRING * sc, box = rr * 2.3 * (1 + .015 * Math.sin(now / 900)), k = Math.min(box / limg.naturalWidth, box / limg.naturalHeight), w = limg.naturalWidth * k, h = limg.naturalHeight * k;
+    ctx.save(); ring(RRING - 7, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    ctx.drawImage(limg, ox - w / 2, oy - h * .5, w, h);
+    ctx.globalCompositeOperation = 'multiply';
+    const gm = ctx.createRadialGradient(ox, oy + rr * .35, 0, ox, oy + rr * .2, rr * 1.15); gm.addColorStop(0, 'rgba(40,14,42,1)'); gm.addColorStop(.55, 'rgba(120,60,90,1)'); gm.addColorStop(1, 'rgba(255,210,150,1)');
+    ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy - rr, rr * 2, rr * 2);
+    ctx.globalCompositeOperation = 'screen';
+    const gs = ctx.createRadialGradient(ox, oy - rr * .9, 0, ox, oy - rr * .9, rr * 1.3); gs.addColorStop(0, 'rgba(246,196,83,.55)'); gs.addColorStop(1, 'rgba(246,196,83,0)');
+    ctx.fillStyle = gs; ctx.fillRect(ox - rr, oy - rr, rr * 2, rr * 2);
+    ctx.restore(); proj(0, 0, 0); }
   ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(246,196,83,.16)'; ctx.lineWidth = 13 * sc; ctx.stroke();
   const f = clamp((price - lot.floor) / (lot.start - lot.floor), 0, 1), TOP = Math.PI / 2;
   if (f > .001) { ring(RRING, TOP, TOP - f * Math.PI * 2); ctx.strokeStyle = phase === 'lost' ? `rgb(${wonBy.col.join(',')})` : '#f6c453'; ctx.lineWidth = 13 * sc; ctx.stroke(); }
@@ -298,7 +320,7 @@ function frame(ts) {
   if (fl && flash) { ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = `rgba(${flash.col.join(',')},${fl * .8})`; ctx.lineWidth = (13 + 30 * (1 - fl)) * sc; ctx.stroke(); }
 
   // prezzo al centro
-  { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = (P.y - RRING * s0 * .04) + 'px'; }
+  { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = (P.y - RRING * s0 * .16) + 'px'; }
   $('pv').textContent = eur(r10(price));
   { // sotto la stima il margine sale in tempo reale
     const live = phase === 'run' && price < lot.est, v = total + (live ? lot.est - r10(price) : 0), tt = $('tot'), txt = (v >= 0 ? '+' : '−') + eur(Math.abs(v));
