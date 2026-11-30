@@ -17,7 +17,9 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
 .top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 18px 28px;display:flex;gap:12px;align-items:flex-start;background:linear-gradient(var(--bg) 52%,transparent);pointer-events:none}
-.top .t{flex:1}
+.top .t{flex:1;padding-top:30px}
+.home{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:7;font:700 13px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(246,196,83,.45)}
+.home:focus-visible{outline:2px solid #fff}
 .top small{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em}
 .top b{display:block;font-size:16px;line-height:1.25;font-weight:600}
 .top .est{font-size:14px;color:var(--gold);font-weight:600}
@@ -85,6 +87,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </head>
 <body>
 <canvas id="cv" aria-label="Arena dell'asta"></canvas>
+<a class="home" id="home" href="index.html">Home</a>
 <header class="top">
   <div class="t"><small id="lnum"></small><b id="lname"></b><span class="est" id="lest"></span> <span class="lw" id="lwant"></span></div>
   <div class="tot"><span class="me"></span>Cassa <b id="cash">0 €</b><div id="obj"></div></div>
@@ -368,25 +371,28 @@ const mix = (a, b, m) => a.map((v, i) => Math.round(v + (b[i] - v) * m));
 function inCenter(x, y) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = (RRING + 34) * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
 let sw = null; const bursts = [], trail = [];
 $('skip').addEventListener('click', skip);
+// Home: nel bivio torna alla pagina dei tre giochi; da sola torna alla scelta iniziale
+$('home').addEventListener('click', e => { if (/anello\.html$/.test(location.pathname)) return; e.preventDefault(); closeCard(); skClose(); $('setup').classList.add('on'); setupScreen(1); phase = 'setup'; calmTo = 1; });
 // a lotto finito si tocca ovunque per andare avanti; al centro si compra; col dito si scacciano i rivali; trascinando di lato si salta il lotto
 let slideX = 0, slideAnim = null;
 cv.addEventListener('pointerdown', e => {
   if (['won', 'lost', 'skip', 'end'].includes(phase)) { e.preventDefault(); tap(); return; }
-  if (inCenter(e.clientX, e.clientY)) { e.preventDefault(); tap(); return; }
+  if (inCenter(e.clientX, e.clientY) && phase !== 'pre') { e.preventDefault(); tap(); return; }
   if ((phase === 'run' || phase === 'pre') && !slideAnim) { sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
 addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now });
   if (phase !== 'run' && phase !== 'pre') { sw = null; slideBack(); return; }
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-  if (!sw.mode) { if (Math.hypot(dx, dy) < 14) return;
+  if (!sw.mode) { if (Math.hypot(dx, dy) < (phase === 'pre' ? 8 : 14)) return;
     if (phase === 'run') { let best = null, bd = 1e9;
       for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
       if (best) { sw.mode = 'chase'; chase(best); return; } }
-    sw.mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'slide' : 'none'; }
+    sw.mode = Math.abs(dx) > Math.abs(dy) * (phase === 'pre' ? .9 : 1.3) ? 'slide' : 'none'; }
   if (sw.mode === 'chase' && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) { sw.mode = 'slide'; sw.lx = e.clientX; sw.lt = now; } // un trascinamento lungo e di lato è sempre saltare
   if (sw.mode === 'slide') { const dt = Math.max(1, now - sw.lt); sw.vx = sw.vx * .6 + (e.clientX - sw.lx) / dt * .4; sw.lx = e.clientX; sw.lt = now; slideX = dx; } });
 function slideBack() { if (Math.abs(slideX) > .5) slideAnim = { from:slideX, to:0, t0:now, dur:260 }; }
-addEventListener('pointerup', () => { if (sw && sw.mode === 'slide') {
-    const far = Math.abs(slideX) > W * .28 || (Math.abs(sw.vx) > .8 && Math.abs(slideX) > 50);
+addEventListener('pointerup', e => { if (sw && !sw.mode && phase === 'pre' && inCenter(e.clientX, e.clientY)) { sw = null; tap(); return; }
+  if (sw && sw.mode === 'slide') {
+    const pre = phase === 'pre', far = Math.abs(slideX) > W * (pre ? .16 : .28) || (Math.abs(sw.vx) > (pre ? .4 : .8) && Math.abs(slideX) > (pre ? 30 : 50));
     if (far && (phase === 'run' || phase === 'pre')) { const dir = Math.sign(slideX) || 1; slideAnim = { from:slideX, to:dir * W * 1.1, t0:now, dur:220, then:() => { slideX = 0; skip(); } }; }
     else slideBack(); }
   sw = null; });
@@ -453,7 +459,7 @@ function frame(ts) {
   calm += (calmTo - calm) * Math.min(1, dt * 1.8);
   if (slideAnim) { const u = clamp((now - slideAnim.t0) / slideAnim.dur, 0, 1), k = slideAnim.to === 0 ? 1 - Math.pow(1 - u, 3) : u * u; slideX = slideAnim.from + (slideAnim.to - slideAnim.from) * k;
     if (u >= 1) { const th = slideAnim.then; slideAnim = null; if (th) th(); else slideX = 0; } }
-  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { w.textContent = 'Salta'; w.style.color = '#f7efe1'; w.style.textShadow = '0 0 18px rgba(246,196,83,.6)'; w.style.opacity = clamp(Math.abs(slideX) / (W * .28), 0, 1); w.className = 'on'; }
+  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { w.textContent = 'Salta'; w.style.color = '#f7efe1'; w.style.textShadow = '0 0 18px rgba(246,196,83,.6)'; w.style.opacity = clamp(Math.abs(slideX) / (W * (phase === 'pre' ? .16 : .28)), 0, 1); w.className = 'on'; }
     else if (w.textContent === 'Salta') { w.className = ''; w.style.opacity = ''; w.textContent = ''; } }
   const t = now / 1000; if (shock && now - shock.t > SHOCK_T * 1000) shock = null;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
