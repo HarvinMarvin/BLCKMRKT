@@ -130,7 +130,7 @@ const CAT = [["Orologio quadrato in acciaio, quadrante crema, solo orologio", 23
 /* ---------- regole, semplici ----------
    Ogni serata ha un obiettivo e un premio. In sala passano 9 lotti, i pezzi dell'obiettivo ci sono sempre.
    I soldi che avanzano passano alla serata dopo. A fine serata i pezzi si rivendono da soli. Tre serate fanno un livello. */
-const NLOTS = 9, DUR = 10, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
+const NLOTS = 9, DUR = 10, CHARGE_T = [2.8, 2.4, 2]/*secondi di carica per livello*/, DIRECT_P = .15, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
 const LEVELS = [
   { name:'Livello 1', cash:3000, lo:150, hi:2600, nights:[
     { type:'cat', cat:'orologi', n:3, text:'Prendi 3 orologi', prize:800, hint:'In sala passano almeno 5 orologi. I rivali li vogliono anche loro.' },
@@ -283,7 +283,7 @@ function progress(img) {
 }
 function mkRival(ch, gap, lo, hi, th, keen) {
   const bluff = keen ? ch.bluff * .4 : ch.bluff, real = rnd() >= bluff, a = Math.min(.95, ch.lo + (keen ? .15 : 0)), b = Math.min(1, ch.hi + (keen ? .1 : 0)), Pk = lo + (hi - lo) * (a + rnd() * (b - a));
-  return { ch, col:ch.col, close:0, chased:0, push:0, hide:0, real, P:real ? Pk : lo + rnd() * (lot.start - gap * .1 - lo), peak:.55 + rnd() * .37, th,
+  return { ch, col:ch.col, close:0, chased:0, push:0, hide:0, charge:0, charging:false, direct:real && rnd() < DIRECT_P, real, P:real ? Pk : lo + rnd() * (lot.start - gap * .1 - lo), peak:.55 + rnd() * .37, th,
     ph:rnd() * 6, hes:real && rnd() < .5 ? .4 + rnd() * .25 : null, rho:ROUT + 40, a:0, out:0, back:!real && rnd() < .4 };
 }
 function lineLoHi() { const gap = lot.start - lot.floor, lo = lot.floor + gap * .03, hi = Math.max(lo, Math.min(lot.start - gap * .06, lot.est * 1.2)); return { gap, lo, hi }; }
@@ -312,7 +312,7 @@ function showWho(text, col, sub) { const w = $('who'); w.innerHTML = `${tileSvg(
 function buy() {
   if (phase !== 'run') return; const p = r10(price);
   if (p > prog.cash) { setC('La cassa non ti basta', [255, 107, 94]); setTimeout(() => phase === 'run' && setC('Tocca qui per comprare'), 900); return; }
-  const threat = rivals.find(r => r.real && r.a > .5 && r.close > (OB().type === 'contest' ? .6 : .78));
+  const threat = rivals.find(r => r.charging) || rivals.find(r => r.real && r.a > .5 && r.close > (OB().type === 'contest' ? .6 : .78));
   if (threat) { phase = 'contest'; setC(`Contesa con ${threat.ch.name}`, threat.col);
     return skillPersuadi(threat, p, win => { if (win) { if (OB().type === 'contest') progress(); own(p, 'L’hai convinto: è tuo'); } else lose(threat, p, true); }); }
   own(p);
@@ -363,10 +363,10 @@ function own(p, note) {
       $('msg').innerHTML = `Era un falso e non te ne sei accorto: a fine serata vale solo ${eur(r10(lot.est * FAKE_VAL))}.`; setC('Era un falso', [255, 107, 94]); }
     phase = 'won'; hud(); done(); }), 1100);
 }
-function lose(rv, atPrice, contest, skipped) {
+function lose(rv, atPrice, contest, skipped, direct) {
   const p = r10(atPrice == null ? rv.P : atPrice);
   phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now }; shock = { t:now, col:rv.col, k:1 }; record('rv', rv.ch, p);
-  setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `l’ha preso ${lui(rv.ch)} a ${eur(p)}`); $('pv').style.color = rgb(rv.col);
+  setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `${direct ? 'attacco diretto: ' : ''}l’ha preso ${lui(rv.ch)} a ${eur(p)}`); $('pv').style.color = rgb(rv.col);
   $('msg').innerHTML = `${contest ? `Contesa persa: ` : skipped ? 'Hai saltato. ' : ''}<b style="color:${rgb(rv.col)}">${esc(rv.ch.name)}</b> l’ha preso a <b>${eur(p)}</b>, stima ${eur(lot.est)}. ${reveal()}`;
   try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) {}
   done();
@@ -473,6 +473,7 @@ function chase(r) {
   const { gap, lo, hi } = lineLoHi();
   if (r.chased >= 2 || r.ch.stubborn && r.chased >= 1) { r.push = -40; bursts.push({ x:Math.cos(r.th) * r.rho, y:Math.sin(r.th) * r.rho, col:[255, 107, 94], t:now }); return; }
   bursts.push({ x:Math.cos(r.th) * r.rho, y:Math.sin(r.th) * r.rho, col:r.col, t:now });
+  r.charging = false; r.charge = 0;
   r.chased++; r.rho = Math.min(ROUT + 30, r.rho + 140); r.push = (ROUT - RRING) * .6; r.hide = now + 420; r.newTh = r.th + Math.PI + (rnd() - .5) * .9;
   if (r.real) r.P = Math.max(lo, r.P - gap * (.05 + rnd() * .07));
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
@@ -503,6 +504,7 @@ function stepRivals(dt) {
     }
     if (r.hide && now >= r.hide && r.newTh != null) { r.th = r.newTh; r.newTh = null; r.rho = Math.max(r.rho, rVis(r.th) + 30); }
     r.push *= Math.exp(-dt * .9); tgt = Math.min(RV + 70, tgt + r.push);
+    if (r.charging) tgt = RRING + 58 + 4 * Math.sin(now / 90);
     if (phase === 'lost' && r === wonBy) tgt = RRING;
     tgt += 10 * Math.sin(now / 700 + r.ph);
     r.rho += (tgt - r.rho) * Math.min(1, dt * (phase === 'lost' && r === wonBy ? 10 : r.push > 30 ? 12 : 3.2));
@@ -523,7 +525,11 @@ function frame(ts) {
   now = ts; const dt = Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
   if (lot && phase === 'run') {
     tRun += dt; price = lot.start - (lot.start - lot.floor) * clamp(tRun / DUR, 0, 1);
-    const top = rivals.find(r => r.real); if (top && price <= top.P) { price = top.P; lose(top); }
+    for (const r of rivals) { if (!r.real || r.charging || price > r.P || now < r.hide || (!r.direct && r.close < .85)) continue; // deve prima tornare all'anello
+      if (r.direct) { price = r.P; lose(r, null, false, false, true); break; }
+      r.charging = true; r.charge = 0; }
+    if (phase === 'run') for (const r of rivals) { if (!r.charging) continue; r.charge += dt / CHARGE_T[prog.level];
+      if (r.charge >= 1) { lose(r, price); break; } }
     else if (tRun >= DUR) { price = lot.floor; endMin(); }
   }
   if (lot) stepRivals(dt);
@@ -631,7 +637,11 @@ function drawCenter(fl) {
     ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy, rr * 2, rr); ctx.restore(); }
   // segni di pressione dei rivali sul bordo dell'anello
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (const r of rivals) { if (r.a < .2 || r.close < .2) continue; const c = (r.close - .2) / .8, [R, G, B] = r.col, hw = .1 + .32 * c, pul = .7 + .3 * Math.sin(now / (260 - 180 * c));
+  for (const r of rivals) { if (!r.charging || r.a < .2) continue; const Q = Math.PI / 4, a0 = r.th - Q, pul = .75 + .25 * Math.sin(now / (120 - 70 * r.charge));
+    ring(RRING + 30, a0, r.th + Q); ctx.strokeStyle = rgb(r.col, .22); ctx.lineWidth = 16 * sc; ctx.stroke();
+    ring(RRING + 30, a0, a0 + 2 * Q * r.charge); ctx.strokeStyle = rgb(r.col, .35); ctx.lineWidth = 26 * sc; ctx.stroke();
+    ring(RRING + 30, a0, a0 + 2 * Q * r.charge); ctx.strokeStyle = rgb(mix(r.col, [255, 255, 255], .35), pul); ctx.lineWidth = 9 * sc; ctx.stroke(); }
+  for (const r of rivals) { if (r.charging || r.a < .2 || r.close < .2) continue; const c = (r.close - .2) / .8, [R, G, B] = r.col, hw = .1 + .32 * c, pul = .7 + .3 * Math.sin(now / (260 - 180 * c));
     ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = rgb(r.col, .25 * c * r.a); ctx.lineWidth = (16 + 14 * c) * sc; ctx.stroke();
     ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = `rgba(${Math.min(255, R + 60)},${Math.min(255, G + 60)},${Math.min(255, B + 60)},${(.5 + .5 * c) * pul * r.a})`; ctx.lineWidth = (3 + 4 * c) * sc; ctx.stroke(); }
   ctx.globalCompositeOperation = 'source-over'; ctx.restore();
