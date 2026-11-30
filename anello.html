@@ -82,6 +82,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pzt{min-height:0;padding:0;border-radius:6px;border:1px solid rgba(246,196,83,.25);background-color:#1c0c1d;background-size:300% 300%;transition:transform .12s}
 .pzt.sel{outline:2px solid var(--me);outline-offset:-2px;transform:scale(.94);box-shadow:0 0 16px var(--me)}
 .pzt.ok{border-color:rgba(246,196,83,.7)}
+/* puzzle: come quello del gioco classico, trascini un pezzo sopra un altro; tempo grande sopra la griglia */
+.pgh{display:flex;gap:10px;align-items:center;padding:10px 10px 0}
+.pgtime{position:relative;flex:1;height:44px;border-radius:12px;background:rgba(255,255,255,.07);overflow:hidden}
+.pgtime i{position:absolute;inset:0 auto 0 0;background:var(--go);opacity:.85}.pgtime.low i{background:var(--risk)}
+.pgtime b{position:absolute;inset:0;display:grid;place-items:center;font:400 28px Anton,Impact,sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+.pgref{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid rgba(246,196,83,.5);background:#1c0c1d center/contain no-repeat}
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:calc(100% - 20px);aspect-ratio:1;margin:10px;background:#0b050c;border-radius:10px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.pgt{position:relative;background-color:#1c0c1d;background-size:300% 300%;touch-action:none;cursor:grab}
+.pgt.lift{opacity:.25}.pgt.over{box-shadow:inset 0 0 0 3px var(--gold)}.pgt.sel{box-shadow:inset 0 0 0 3px var(--me);filter:brightness(1.15)}
+.pgg{position:fixed;z-index:9999;pointer-events:none;border-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.6);transform:scale(1.06);background-size:300% 300%}
 #obj{margin-top:6px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 #obj .ot{font-size:12px;color:#ffe3a3;font-weight:600;max-width:170px;text-align:right;line-height:1.25}#obj .ot.ok{color:var(--go)}
 #obj .slots{display:flex;gap:5px}
@@ -756,19 +766,43 @@ function skillTorre(done) {
 
 /* Puzzle: l'oggetto in 9 tessere. Tocchi due tessere per scambiarle, 20 secondi */
 function skillPuzzle(done) {
-  const SECS = 20, st = skOpen('Puzzle', 'Qualcosa non torna. Ricomponi l’oggetto: tocca due tessere per scambiarle.', 'min(60vw,330px)');
-  const b = $('skgo'); b.textContent = `${SECS} s`; b.disabled = true;
+  const SECS = 20, st = skOpen('Puzzle', 'Qualcosa non torna. Ricomponi l’oggetto: trascina un pezzo sopra un altro e si scambiano.', 'auto');
+  const b = $('skgo'); b.textContent = 'Ricomponi l’oggetto'; b.disabled = true;
   let order; do order = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]); while (order.every((v, i) => v === i));
-  let sel = -1, over = false, sq = null, t0 = performance.now();
-  const draw = () => { if (!sq) return; st.innerHTML = `<div class="pzw"><div class="pzprev"><img src="${sq}" alt=""><small>Così</small></div><div class="pz3">${order.map((v, i) => `<button class="pzt${sel === i ? ' sel' : ''}${v === i ? ' ok' : ''}" data-i="${i}" aria-label="Tessera ${i + 1}" style="background-image:url('${sq}');background-position:${(v % 3) * 50}% ${Math.floor(v / 3) * 50}%"></button>`).join('')}</div></div>`; };
-  { const im = new Image(); im.onload = () => { try { const N = 600, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), k = Math.min(N * .88 / im.naturalWidth, N * .88 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-    const g = x.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N * .7); g.addColorStop(0, '#3a1a2e'); g.addColorStop(1, '#120914'); x.fillStyle = g; x.fillRect(0, 0, N, N);
-    x.drawImage(im, (N - w) / 2, (N - h) / 2, w, h); sq = c.toDataURL('image/png'); } catch (e) { sq = lot.img; } t0 = performance.now(); draw(); }; im.onerror = () => { sq = lot.img; t0 = performance.now(); draw(); }; im.src = lot.img; }
-  const finish = win => { if (over) return; over = true; clearInterval(tm); skResult(win, win ? 'Ricomposto: ti accorgi del falso' : 'Tempo scaduto: il falso ti è sfuggito', done); };
-  const tm = setInterval(() => { if (!skAlive) return clearInterval(tm); if (!sq || over) return; const left = Math.max(0, SECS - Math.floor((performance.now() - t0) / 1000)); b.textContent = `${left} s`; if (left <= 0) finish(false); }, 200);
-  st.onclick = e => { const tg = e.target.closest('.pzt'); if (!tg || over) return; const i = +tg.dataset.i;
-    if (sel < 0) sel = i; else { if (sel !== i) [order[sel], order[i]] = [order[i], order[sel]]; sel = -1; }
-    draw(); if (order.every((v, k) => v === k)) finish(true); };
+  let sel = -1, over = false, sq = null, t0 = 0, drag = null, sig = null; // sig: com'è fatto ogni pezzo, così due pezzi uguali (es. vuoti) valgono come scambiabili
+  st.innerHTML = `<div class="pgh"><div class="pgtime" id="pgtime"><i id="pgbar" style="width:100%"></i><b id="pgs">${SECS},0</b></div><div class="pgref" id="pgref"></div></div><div class="pg" id="pg">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<div class="pgt" data-i="${i}"></div>`).join('')}</div>`;
+  const tiles = [...st.querySelectorAll('.pgt')];
+  const pos = v => `${(v % 3) * 50}% ${Math.floor(v / 3) * 50}%`;
+  const paint = () => tiles.forEach((t, i) => { t.style.backgroundPosition = pos(order[i]); t.classList.toggle('sel', sel === i); });
+  const start = () => { const u = `url('${sq}')`; tiles.forEach(t => t.style.backgroundImage = u); $('pgref').style.backgroundImage = u; paint(); t0 = performance.now(); };
+  { const im = new Image(); im.onload = () => { try { const N = 600, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), k = Math.min(N * .98 / im.naturalWidth, N * .98 / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    x.fillStyle = '#2a1426'; x.fillRect(0, 0, N, N); x.drawImage(im, (N - w) / 2, (N - h) / 2, w, h); sq = c.toDataURL('image/jpeg', .9);
+    const T = N / 3, G = 8; sig = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(v => { const d = x.getImageData((v % 3) * T, Math.floor(v / 3) * T, T, T).data, out = [];
+      for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) { let r = 0, gg = 0, bb = 0, n = 0; for (let yy = Math.floor(gy * T / G); yy < Math.floor((gy + 1) * T / G); yy += 3) for (let xx = Math.floor(gx * T / G); xx < Math.floor((gx + 1) * T / G); xx += 3) { const o = (yy * Math.floor(T) + xx) * 4; r += d[o]; gg += d[o + 1]; bb += d[o + 2]; n++; } out.push(r / n, gg / n, bb / n); }
+      return out; }); } catch (e) { sq = lot.img; sig = null; } start(); }; im.onerror = () => { sq = lot.img; start(); }; im.src = lot.img; }
+  const cleanup = () => { if (drag) { drag.gh.remove(); drag.el.classList.remove('lift'); drag = null; } tiles.forEach(t => t.classList.remove('over')); };
+  const finish = win => { if (over) return; over = true; cleanup(); skResult(win, win ? 'Ricomposto: ti accorgi del falso' : 'Tempo scaduto: il falso ti è sfuggito', done); };
+  const same = (a, c) => a === c || (sig && sig[a].reduce((m, v, i) => m + Math.abs(v - sig[c][i]), 0) / sig[a].length < 4);
+  const check = () => { paint(); if (order.every((v, k) => same(v, k))) finish(true); };
+  const swap = (a, c) => { if (a !== c) [order[a], order[c]] = [order[c], order[a]]; sel = -1; try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} check(); };
+  const tick = () => { if (!skAlive) return; if (over) return; if (t0) { const left = Math.max(0, SECS - (performance.now() - t0) / 1000);
+      $('pgbar').style.width = (left / SECS * 100) + '%'; $('pgs').textContent = left.toFixed(1).replace('.', ','); $('pgtime').classList.toggle('low', left < 5);
+      if (left <= 0) return finish(false); } requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const tileAt = (x, y) => tiles.find(t => { const r = t.getBoundingClientRect(); return x >= r.left && x < r.right && y >= r.top && y < r.bottom; });
+  const pg = $('pg');
+  pg.addEventListener('pointerdown', e => { const t = e.target.closest('.pgt'); if (!t || over || !sq) return; e.preventDefault(); try { pg.setPointerCapture(e.pointerId); } catch (er) {}
+    const r = t.getBoundingClientRect(), gh = document.createElement('div'); gh.className = 'pgg';
+    Object.assign(gh.style, { width:r.width + 'px', height:r.height + 'px', left:r.left + 'px', top:r.top + 'px', backgroundImage:t.style.backgroundImage, backgroundPosition:t.style.backgroundPosition, display:'none' }); document.body.appendChild(gh);
+    drag = { i:+t.dataset.i, el:t, gh, dx:e.clientX - r.left, dy:e.clientY - r.top, x0:e.clientX, y0:e.clientY, moved:false }; });
+  pg.addEventListener('pointermove', e => { if (!drag) return; e.preventDefault(); const d = drag;
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) { d.moved = true; d.gh.style.display = ''; d.el.classList.add('lift'); sel = -1; paint(); }
+    if (!d.moved) return; d.gh.style.left = (e.clientX - d.dx) + 'px'; d.gh.style.top = (e.clientY - d.dy) + 'px';
+    const o = tileAt(e.clientX, e.clientY); tiles.forEach(t => t.classList.toggle('over', t === o && t !== d.el)); });
+  const up = e => { if (!drag) return; const d = drag; cleanup(); if (over) return;
+    if (!d.moved) { if (sel < 0) { sel = d.i; paint(); } else swap(sel, d.i); return; } // anche due tocchi scambiano
+    const o = tileAt(e.clientX, e.clientY); if (o) swap(d.i, +o.dataset.i); };
+  pg.addEventListener('pointerup', up); pg.addEventListener('pointercancel', () => cleanup());
 }
 
 window.__arena = { rivals:() => rivals, proj:(x, y) => { proj(x, y, 0); return { x:P.x, y:P.y }; }, state:() => ({ phase, prog, night }), skill:{ skillTorre, skillPuzzle, skillPersuadi } };
