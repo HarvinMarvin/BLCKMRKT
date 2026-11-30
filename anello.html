@@ -31,8 +31,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #price small{display:block;font-size:12px;color:#f3d9a8;margin-top:4px}
 #price em{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--gold);margin-top:5px;letter-spacing:.02em}
 #minl{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:12px;font-weight:700;color:#ffb3a6;background:rgba(18,9,20,.78);padding:3px 9px;border-radius:999px}
-#who{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.9);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s,transform .3s cubic-bezier(.2,1.4,.4,1);background:rgba(8,3,10,.86);border:3px solid var(--wc,#f6c453);border-radius:18px;padding:10px 26px 12px;text-align:center;z-index:4}
-#who b{display:block;color:#fff;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:42px;line-height:1.05;letter-spacing:.02em}
+#who{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.9);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s,transform .3s cubic-bezier(.2,1.4,.4,1);padding:16px 50px 20px;text-align:center;z-index:4;isolation:isolate;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}
+#who svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible}
+#who b{display:block;color:#fff;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:42px;line-height:1.05;letter-spacing:.02em;text-shadow:0 2px 0 rgba(0,0,0,.3)}
 #who small{display:block;color:#fff;font:600 15px Inter,system-ui,sans-serif;margin-top:4px}
 #who small:empty{display:none}
 #who.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -138,18 +139,31 @@ const LEVELS = [
     { type:'cat', cat:'arte', n:2, text:'Prendi 2 opere d’arte', prize:12000, hint:'Passano almeno 4 opere. L’ultima serata del gioco.' } ] }
 ];
 const PALETTES = [
-  { name:'Aurora', theme:{ hue:196, spread:-74, sat:74, bg:['#18304e', '#0b1528', '#03060e'], css:['#0a1222', '#16233c'], mul:'rgba(50,82,130,1)' }, cols:[['Ciano', [94, 232, 255]], ['Magenta', [255, 94, 210]], ['Viola', [160, 130, 255]], ['Menta', [110, 255, 170]], ['Perla', [236, 240, 255]]] },
-  { name:'Corallo', theme:{ hue:42, spread:70, sat:80, bg:['#3a1a2e', '#1c0c1d', '#0a0409'], css:['#120914', '#281226'], mul:'rgba(110,52,90,1)' }, cols:[['Corallo', [255, 122, 96]], ['Rosa', [255, 92, 164]], ['Lilla', [196, 142, 255]], ['Acqua', [80, 222, 232]], ['Pesca', [255, 198, 164]]] },
-  { name:'Abisso', theme:{ hue:172, spread:-52, sat:70, bg:['#0e3238', '#06181d', '#020909'], css:['#04100f', '#0b2226'], mul:'rgba(30,92,96,1)' }, cols:[['Turchese', [40, 230, 200]], ['Blu', [84, 150, 255]], ['Indaco', [132, 112, 255]], ['Ghiaccio', [196, 240, 255]], ['Smeraldo', [72, 224, 122]]] },
-  { name:'Gemme', theme:{ hue:322, spread:48, sat:72, bg:['#3c0f34', '#1d0719', '#09020a'], css:['#10040e', '#2a0c24'], mul:'rgba(122,38,100,1)' }, cols:[['Rubino', [255, 72, 104]], ['Smeraldo', [60, 232, 142]], ['Zaffiro', [74, 124, 255]], ['Ametista', [194, 92, 255]], ['Acquamarina', [124, 242, 240]]] }
+  { name:'Neon', theme:{ hue:242, spread:-42, sat:58, bg:['#1a1240', '#0c0822', '#04030c'], css:['#07051a', '#161038'], mul:'rgba(70,60,150,1)' },
+    cols:[['Ciano', [0, 229, 255]], ['Fucsia', [255, 40, 170]], ['Lime', [160, 255, 40]], ['Arancio', [255, 130, 20]], ['Bianco', [255, 255, 255]]] },
+  { name:'Pastello', theme:{ hue:330, spread:-50, sat:34, bg:['#3a2a3a', '#1e1520', '#0c080d'], css:['#140d15', '#2a1e2c'], mul:'rgba(110,80,105,1)' },
+    cols:[['Menta', [140, 240, 200]], ['Lavanda', [190, 165, 255]], ['Pesca', [255, 185, 150]], ['Cielo', [140, 200, 255]], ['Rosa', [255, 150, 200]]] },
+  { name:'Gemme', theme:{ hue:210, spread:20, sat:22, bg:['#1c2430', '#0e131a', '#05070a'], css:['#080b10', '#151c26'], mul:'rgba(60,72,90,1)' },
+    cols:[['Rubino', [235, 30, 70]], ['Smeraldo', [20, 205, 110]], ['Zaffiro', [40, 95, 255]], ['Ametista', [165, 60, 235]], ['Topazio', [255, 150, 30]]] },
+  { name:'Retrò', theme:{ hue:42, spread:70, sat:72, bg:['#3a1a2e', '#1c0c1d', '#0a0409'], css:['#120914', '#281226'], mul:'rgba(110,52,90,1)' },
+    cols:[['Petrolio', [0, 160, 160]], ['Mattone', [215, 85, 55]], ['Blu notte', [70, 90, 200]], ['Oliva', [140, 165, 40]], ['Crema', [245, 228, 200]]] }
 ];
-// i rivali: sempre gli stessi quattro, ognuno con il suo modo di fare
-const CHARS = [
-  { name:'Il Conte', trait:'Paziente: aspetta i prezzi bassi', lo:0, hi:.4, bluff:.15 },
-  { name:'Vera', trait:'Impulsiva: compra anche sopra la stima', lo:.5, hi:1, bluff:.1 },
-  { name:'Kira', trait:'Bluffa spesso: si avvicina e se ne va', lo:.2, hi:.7, bluff:.6 },
-  { name:'Rocco', trait:'Testardo: non si lascia scacciare', lo:.25, hi:.75, bluff:.2, stubborn:true }
+// i rivali cambiano a ogni livello: nomi e modi di fare diversi (f = femminile, per dire lei o lui)
+const CASTS = [
+  [ { name:'Il Conte', f:0, trait:'Paziente: aspetta i prezzi bassi', lo:0, hi:.4, bluff:.15 },
+    { name:'Vera', f:1, trait:'Impulsiva: compra anche sopra la stima', lo:.5, hi:1, bluff:.1 },
+    { name:'Kira', f:1, trait:'Bluffa spesso: si avvicina e se ne va', lo:.2, hi:.7, bluff:.6 },
+    { name:'Rocco', f:0, trait:'Testardo: non si lascia scacciare', lo:.25, hi:.75, bluff:.2, stubborn:true } ],
+  [ { name:'La Contessa', f:1, trait:'Testarda: non si lascia scacciare', lo:.3, hi:.8, bluff:.15, stubborn:true },
+    { name:'Bruno', f:0, trait:'Paziente: aspetta fino all’ultimo', lo:0, hi:.35, bluff:.2 },
+    { name:'Il Notaio', f:0, trait:'Calcolatore: compra appena sotto la stima', lo:.45, hi:.62, bluff:.1 },
+    { name:'Lulù', f:1, trait:'Bluffa e a volte esagera', lo:.4, hi:1, bluff:.5 } ],
+  [ { name:'Il Barone', f:0, trait:'Impulsivo: paga quello che serve', lo:.55, hi:1, bluff:.1 },
+    { name:'Madame Li', f:1, trait:'Fredda: aspetta i prezzi bassi', lo:0, hi:.35, bluff:.1 },
+    { name:'Sasha', f:1, trait:'Testarda: non si lascia scacciare', lo:.25, hi:.75, bluff:.2, stubborn:true },
+    { name:'Ottavio', f:0, trait:'Bluffa spesso, poi colpisce', lo:.3, hi:.85, bluff:.55 } ]
 ];
+const lui = ch => ch.f ? 'lei' : 'lui';
 const limg = new Image(); let shadowImg = null;
 function makeShadow(im) { const pad = Math.round(Math.max(im.naturalWidth, im.naturalHeight) * .12), c = document.createElement('canvas');
   c.width = im.naturalWidth + pad * 2; c.height = im.naturalHeight + pad * 2; const x = c.getContext('2d');
@@ -185,7 +199,7 @@ function size() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   K = Math.min(W / 390, H / 800) * (W > 700 ? .9 : 1); cx = W / 2; cy = H * .5;
   bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7);
-  TH = (pal || PALETTES[1]).theme; bg.addColorStop(0, TH.bg[0]); bg.addColorStop(.45, TH.bg[1]); bg.addColorStop(1, TH.bg[2]);
+  TH = (pal || PALETTES[3]).theme; bg.addColorStop(0, TH.bg[0]); bg.addColorStop(.45, TH.bg[1]); bg.addColorStop(1, TH.bg[2]);
   document.documentElement.style.setProperty('--bg', TH.css[0]); document.documentElement.style.setProperty('--bg2', TH.css[1]);
 }
 const P = { x:0, y:0 };
@@ -200,8 +214,10 @@ const SAVE = 'blck-anello-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } };
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ palI, meI, level:prog.level, night:prog.night, cash:prog.cash })); } catch (e) {} };
 function pickColors(pi, mi) { palI = pi; meI = mi; pal = PALETTES[pi]; meCol = pal.cols[mi][1]; size();
-  const others = pal.cols.filter((_, k) => k !== mi); chars = CHARS.map((ch, k) => ({ ...ch, col:others[k][1], cname:others[k][0] }));
+  castFor(0);
   document.documentElement.style.setProperty('--me', rgb(meCol)); }
+function castFor(level) { const others = pal.cols.filter((_, k) => k !== meI); chars = CASTS[level].map((ch, k) => ({ ...ch, col:others[k][1], cname:others[k][0] })); }
+const rivList = () => chars.map(ch => `<div class="riv"><i class="dot" style="background:${rgb(ch.col)};box-shadow:0 0 12px ${rgb(ch.col, .7)}"></i><div><b style="color:${rgb(ch.col)}">${esc(ch.name)}</b><small>${esc(ch.trait)}</small></div></div>`).join('');
 function setupScreen(step) {
   const c = $('setupc'), sv = load();
   if (step === 1) {
@@ -214,9 +230,8 @@ function setupScreen(step) {
       pal.cols.map((x, i) => `<div><button data-c="${i}" aria-label="${x[0]}" style="background:${rgb(x[1])};box-shadow:0 0 18px ${rgb(x[1], .6)}"></button><span>${x[0]}</span></div>`).join('') + '</div>';
     c.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pickColors(palI, +b.dataset.c); setupScreen(3); });
   } else {
-    c.innerHTML = `<h2>I tuoi rivali</h2>` +
-      chars.map(ch => `<div class="riv"><i class="dot" style="background:${rgb(ch.col)};box-shadow:0 0 12px ${rgb(ch.col, .7)}"></i><div><b style="color:${rgb(ch.col)}">${esc(ch.name)}</b><small>${esc(ch.trait)}</small></div></div>`).join('') +
-      `<p>Ogni serata ha un obiettivo. Lo raggiungi e prendi il premio. I soldi che ti avanzano passano alla serata dopo. Tre serate fanno un livello.</p><button id="go1">Inizia</button><button class="skip" id="back1">Cambia colori</button>`;
+    c.innerHTML = `<h2>I rivali del livello 1</h2>` + rivList() +
+      `<p>Ogni serata ha un obiettivo. Lo raggiungi e prendi il premio. I soldi che ti avanzano passano alla serata dopo. Tre serate fanno un livello, e a ogni livello cambiano i rivali.</p><button id="go1">Inizia</button><button class="skip" id="back1">Cambia colori</button>`;
     $('go1').onclick = () => { prog = { level:0, night:0, cash:LEVELS[0].cash }; $('setup').classList.remove('on'); nightIntro(); };
     $('back1').onclick = () => setupScreen(1);
   }
@@ -229,10 +244,10 @@ const LV = () => LEVELS[prog.level], OB = () => night.obj;
 function card(html) { $('finec').innerHTML = html; $('fine').classList.add('on'); }
 function closeCard() { $('fine').classList.remove('on'); }
 function nightIntro() {
-  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro';
+  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro'; castFor(prog.level);
   card(`<small style="color:var(--muted)">${esc(L.name)} · serata ${prog.night + 1} di ${L.nights.length}</small><h2>${esc(o.text)}</h2>
     <p>Premio <b style="color:var(--gold)">${eur(o.prize)}</b>. Hai in cassa <b>${eur(prog.cash)}</b>. In sala passano ${NLOTS} lotti.</p>
-    <p>${esc(o.hint)}</p><button id="gon">Entra in sala</button>`);
+    <p>${esc(o.hint)}</p>${prog.night === 0 && prog.level > 0 ? `<p><b>Nuovi rivali in questo livello:</b></p>${rivList()}` : ''}<button id="gon">Entra in sala</button>`);
   $('gon').onclick = () => { closeCard(); newNight(); };
 }
 function newNight() {
@@ -274,12 +289,15 @@ function newLot() {
   $('lwant').textContent = wants(lot) ? 'Ti serve per l’obiettivo' : '';
   setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 && prog.level === 0 && prog.night === 0 ? 'Il giallo è il prezzo: si mangia fino alla zona rossa, dove l’asta finisce. La tacca verde è la stima. Chi scende verso il centro vuole comprare.'
-    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire.`;
+    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire, trascina di lato per saltarlo.`;
 }
 function hud() { $('cash').textContent = eur(prog.cash); }
 const setC = (t, col) => { const e = $('pc'); e.textContent = t; e.style.color = col ? rgb(col) : ''; };
-function start() { phase = 'run'; tRun = 0; calmTo = 0; setC('Tocca qui per comprare'); $('msg').innerHTML = 'Scaccia chi arriva col dito. Trascina di lato per saltare il lotto.'; guard = performance.now() + 200; }
-function showWho(text, col, sub) { const w = $('who'); w.innerHTML = `<b>${esc(text)}</b><small>${esc(sub || '')}</small>`; w.style.setProperty('--wc', rgb(col)); w.dataset.k = ''; w.style.opacity = ''; w.className = 'on'; }
+function start() { phase = 'run'; tRun = 0; calmTo = 0; setC('Tocca qui per comprare'); $('msg').innerHTML = 'Scaccia chi arriva col dito.'; guard = performance.now() + 200; }
+function tileSvg(col) { const lum = (.3 * col[0] + .59 * col[1] + .11 * col[2]) / 255, top = mix(col, [0, 0, 0], .3 + .3 * lum), bot = mix(col, [0, 0, 0], .62 + .2 * lum), hi = mix(col, [255, 255, 255], .35);
+  return `<svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rgb(top)}"/><stop offset="1" stop-color="${rgb(bot)}"/></linearGradient></defs>
+    <path d="M1,9 Q50,-5 99,9 L89,44 Q50,37 11,44 Z" fill="url(#wg)"/><path d="M1,9 Q50,-5 99,9 L98.4,11.5 Q50,-2.2 1.6,11.5 Z" fill="${rgb(hi, .8)}"/></svg>`; }
+function showWho(text, col, sub) { const w = $('who'); w.innerHTML = `${tileSvg(col)}<b>${esc(text)}</b><small>${esc(sub || '')}</small>`; w.dataset.k = ''; w.style.opacity = ''; w.className = 'on'; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price);
   if (p > prog.cash) { setC('La cassa non ti basta', [255, 107, 94]); setTimeout(() => phase === 'run' && setC('Tocca qui per comprare'), 900); return; }
@@ -307,7 +325,7 @@ function own(p, note) {
 function lose(rv, atPrice, contest, skipped) {
   const p = r10(atPrice == null ? rv.P : atPrice);
   phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now }; shock = { t:now, col:rv.col, k:1 };
-  setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `l’ha preso lui a ${eur(p)}`); $('pv').style.color = rgb(rv.col);
+  setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `l’ha preso ${lui(rv.ch)} a ${eur(p)}`); $('pv').style.color = rgb(rv.col);
   $('msg').innerHTML = `${contest ? `Contesa persa: ` : skipped ? 'Hai saltato. ' : ''}<b style="color:${rgb(rv.col)}">${esc(rv.ch.name)}</b> l’ha preso a <b>${eur(p)}</b>, stima ${eur(lot.est)}. ${reveal()}`;
   try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) {}
   done();
@@ -385,11 +403,10 @@ addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX
   if (phase !== 'run' && phase !== 'pre') { sw = null; slideBack(); return; }
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
   if (!sw.mode) { if (Math.hypot(dx, dy) < (phase === 'pre' || sw.center ? 10 : 14)) return;
-    if (phase === 'run' && !sw.center) { let best = null, bd = 1e9;
-      for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
-      if (best) { sw.mode = 'chase'; chase(best); return; } }
+    if (phase === 'run') { let best = null, bd = 1e9;
+      if (!sw.center) for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
+      if (best) { sw.mode = 'chase'; chase(best); } else sw.mode = 'none'; return; }
     sw.mode = Math.abs(dx) > Math.abs(dy) * (phase === 'pre' || sw.center ? .9 : 1.3) ? 'slide' : 'none'; }
-  if (sw.mode === 'chase' && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) { sw.mode = 'slide'; sw.lx = e.clientX; sw.lt = now; } // un trascinamento lungo e di lato è sempre saltare
   if (sw.mode === 'slide') { const dt = Math.max(1, now - sw.lt); sw.vx = sw.vx * .6 + (e.clientX - sw.lx) / dt * .4; sw.lx = e.clientX; sw.lt = now; slideX = dx; } });
 function slideBack() { if (Math.abs(slideX) > .5) slideAnim = { from:slideX, to:0, t0:now, dur:260 }; }
 addEventListener('pointerup', e => { if (sw && !sw.mode && sw.center && (phase === 'pre' || phase === 'run')) { sw = null; tap(); return; }
@@ -461,7 +478,7 @@ function frame(ts) {
   calm += (calmTo - calm) * Math.min(1, dt * 1.8);
   if (slideAnim) { const u = clamp((now - slideAnim.t0) / slideAnim.dur, 0, 1), k = slideAnim.to === 0 ? 1 - Math.pow(1 - u, 3) : u * u; slideX = slideAnim.from + (slideAnim.to - slideAnim.from) * k;
     if (u >= 1) { const th = slideAnim.then; slideAnim = null; if (th) th(); else slideX = 0; } }
-  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { if (w.dataset.k !== 'salta') { w.innerHTML = '<b>Salta</b><small>lascia per saltare il lotto</small>'; w.style.setProperty('--wc', 'rgba(255,255,255,.5)'); w.dataset.k = 'salta'; w.className = 'on'; }
+  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { if (w.dataset.k !== 'salta') { w.innerHTML = `${tileSvg([150, 140, 160])}<b>Salta</b><small>lascia per saltare il lotto</small>`; w.dataset.k = 'salta'; w.className = 'on'; }
       w.style.opacity = clamp(Math.abs(slideX) / (W * (phase === 'pre' ? .16 : .28)), 0, 1); }
     else if (w.dataset.k === 'salta') { w.className = ''; w.style.opacity = ''; w.dataset.k = ''; } }
   const t = now / 1000; if (shock && now - shock.t > SHOCK_T * 1000) shock = null;
