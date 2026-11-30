@@ -25,6 +25,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .top .est{font-size:13px;color:var(--gold);font-weight:600}
 .top .tot{flex:none;text-align:right;font-size:12px;color:var(--muted);line-height:1.3}
 .top .tot b{display:inline;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}.top .tot b.live{color:var(--go)}
+.top .tot .mg{min-height:22px;font:700 18px Inter,system-ui,sans-serif;color:var(--go);font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(79,227,154,.45)}
 .top .tot .me{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--me);box-shadow:0 0 8px var(--me);margin-right:5px;vertical-align:1px}
 #price{position:fixed;left:50%;top:50%;transform:translate(-50%,0);text-align:center;pointer-events:none;white-space:nowrap;mix-blend-mode:screen}
 #price b{display:block;color:#fff1d6;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1;letter-spacing:.01em}
@@ -100,7 +101,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <a class="home" id="home" href="index.html">Home</a>
 <header class="top">
   <div class="t"><small id="lnum"></small><b id="lname"></b><span class="est" id="lest"></span> <span class="lw" id="lwant"></span></div>
-  <div class="tot"><span class="me"></span>Cassa <b id="cash">0 €</b><div id="obj"></div></div>
+  <div class="tot"><span class="me"></span>Cassa <b id="cash">0 €</b><div class="mg" id="mg"></div><div id="obj"></div></div>
 </header>
 <div id="minl"></div>
 <div id="toast" role="status"></div>
@@ -655,6 +656,8 @@ function drawCenter(fl) {
   ctx.globalCompositeOperation = 'source-over'; ctx.restore();
   { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = (P.x + slideX) + 'px'; pv.style.opacity = 1 - clamp(Math.abs(slideX) / W, 0, .8); pv.style.top = (P.y + RRING * s0 * .02) + 'px'; }
   $('pv').textContent = eur(r10(price));
+  { // sotto la stima il tuo margine sale in tempo reale, in verde
+    const live = phase === 'run' && price < lot.est, t = live ? '+' + eur(lot.est - r10(price)) : '', m = $('mg'); if (m.textContent !== t) m.textContent = t; }
   $('ps').textContent = phase === 'pre' ? 'prezzo di partenza' : price <= lot.est ? `${eur(lot.est - r10(price))} sotto la stima` : `${eur(r10(price) - lot.est)} sopra la stima`;
 }
 
