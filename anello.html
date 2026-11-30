@@ -296,7 +296,7 @@ function newLot() {
   $('lwant').textContent = wants(lot) ? 'Ti serve per l’obiettivo' : '';
   setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 && prog.level === 0 && prog.night === 0 ? 'Il giallo è il prezzo: si mangia fino alla zona rossa, dove l’asta finisce. La tacca verde è la stima. Chi scende verso il centro vuole comprare.'
-    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire. Trascina a sinistra per saltarlo, a destra per i lotti passati.`;
+    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire. Trascina a sinistra per saltarlo, a destra per rivedere il lotto passato.`;
 }
 function hud() { $('cash').textContent = eur(prog.cash); }
 const setC = (t, col) => { const e = $('pc'); e.textContent = t; e.style.color = col ? rgb(col) : ''; };
@@ -317,7 +317,25 @@ function buy() {
 function counts(p) { const o = OB(); if (o.type === 'cat') return lot.cat === o.cat; if (o.type === 'catUnder') return lot.cat === o.cat && p < lot.est; if (o.type === 'half') return p <= lot.est / 2; return false; }
 // storico del livello: chi ha preso cosa e a quanto, per imparare le abitudini dei rivali
 const hist = [];
-function record(who, ch, p) { hist.unshift({ name:lot.name, img:lot.img, est:lot.est, who, ch, col:ch ? ch.col : who === 'me' ? meCol : null, p, night:prog.night + 1 }); if (hist.length > 60) hist.pop(); }
+function record(who, ch, p) { hist.unshift({ name:lot.name, img:lot.img, est:lot.est, who, ch, col:ch ? ch.col : who === 'me' ? meCol : null, p, night:prog.night + 1, lot:{ ...lot } }); if (hist.length > 60) hist.pop(); }
+// rivedere i lotti passati nel formato dell'asta: l'ultimo fotogramma, fermo
+let viewI = -1, live = null;
+function habit(ch) { const L = hist.filter(h => h.ch === ch); if (!L.length) return `${ch.name} non ha ancora comprato in questo livello.`;
+  return `${ch.name}: ${L.length} ${L.length === 1 ? 'pezzo' : 'pezzi'} in questo livello, in media al ${Math.round(L.reduce((a, h) => a + h.p / h.est, 0) / L.length * 100)}% della stima.`; }
+function showView(i) {
+  if (!live) live = { lot, price, phase, rivals, wonBy, msg:$('msg').innerHTML, lnum:$('lnum').textContent, lwant:$('lwant').textContent };
+  viewI = i; const h = hist[i]; lot = h.lot; price = h.p; phase = 'view'; rivals = []; wonBy = h.col ? { col:h.col } : null; calmTo = 1; shock = null; flash = null;
+  limg.src = lot.img; $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est); $('lwant').textContent = '';
+  $('lnum').textContent = `Lotto passato · ${i === 0 ? 'il precedente' : (i + 1) + ' fa'}`; $('minl').textContent = 'minimo ' + eur(lot.floor);
+  $('pv').style.color = h.col ? rgb(h.col) : '';
+  if (h.who === 'none') { showWho('Invenduto', [150, 140, 160], `arrivato al minimo, ${eur(lot.floor)}`); setC('Nessuno l’ha preso'); }
+  else if (h.who === 'me') { showWho('Tuo', meCol, `l’hai preso tu a ${eur(h.p)}`); setC('Tuo', [255, 255, 255]); }
+  else { showWho(h.ch.name, h.col, `l’ha preso ${lui(h.ch)} a ${eur(h.p)}`); setC(`Preso da ${h.ch.name}`, [255, 255, 255]); }
+  $('msg').innerHTML = `${h.ch ? esc(habit(h.ch)) + ' ' : ''}Trascina a destra per andare più indietro, a sinistra per tornare al lotto.`; $('skip').hidden = true;
+}
+function exitView() { if (!live) return; ({ lot, price, phase, rivals, wonBy } = live); viewI = -1; limg.src = lot.img; $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
+  $('lnum').textContent = live.lnum; $('lwant').textContent = live.lwant; $('minl').textContent = 'minimo ' + eur(lot.floor); $('msg').innerHTML = live.msg; $('pv').style.color = '';
+  $('who').className = ''; setC('Tocca qui per partire'); $('skip').hidden = false; live = null; }
 function histCard() {
   const back = phase; phase = 'hist';
   const per = chars.map(ch => { const L = hist.filter(h => h.ch === ch); return { ch, n:L.length, avg:L.length ? Math.round(L.reduce((a, h) => a + h.p / h.est, 0) / L.length * 100) : null }; });
@@ -354,7 +372,7 @@ function endMin() { record('none', null, lot.floor); phase = 'end'; flash = { co
 // se salti si passa subito al lotto dopo; com'è finito lo dice solo una piccola notifica
 function skip() {
   if (phase !== 'pre' && phase !== 'run') return; const top = rivals.find(r => r.real && r.P >= lot.floor);
-  toast(top ? `Lotto saltato · l’ha preso ${esc(top.ch.name)} a ${eur(r10(top.P))}` : 'Lotto saltato · nessuno lo voleva');
+  toast(top ? `Saltato · preso da ${esc(top.ch.name)} a ${eur(r10(top.P))}` : 'Saltato · nessuno lo voleva');
   if (top) record('rv', top.ch, r10(top.P)); else record('none', null, lot.floor);
   phase = 'skip'; calmTo = 1;
   if (isLast()) return night.done ? recap() : fail();
@@ -423,21 +441,25 @@ $('home').addEventListener('click', e => { if (/anello\.html$/.test(location.pat
 let slideX = 0, slideAnim = null;
 cv.addEventListener('pointerdown', e => {
   if (['won', 'lost', 'skip', 'end'].includes(phase)) { e.preventDefault(); tap(); return; }
-  if ((phase === 'run' || phase === 'pre') && !slideAnim) { e.preventDefault(); sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now, center:inCenter(e.clientX, e.clientY) }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
+  if ((phase === 'run' || phase === 'pre' || phase === 'view') && !slideAnim) { e.preventDefault(); sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now, center:inCenter(e.clientX, e.clientY) }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
 addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now });
-  if (phase !== 'run' && phase !== 'pre') { sw = null; slideBack(); return; }
+  if (phase !== 'run' && phase !== 'pre' && phase !== 'view') { sw = null; slideBack(); return; }
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
   if (!sw.mode) { if (Math.hypot(dx, dy) < (phase === 'pre' || sw.center ? 10 : 14)) return;
     if (phase === 'run') { let best = null, bd = 1e9;
       if (!sw.center) for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
       if (best) { sw.mode = 'chase'; chase(best); } else sw.mode = 'none'; return; }
-    sw.mode = Math.abs(dx) > Math.abs(dy) * (phase === 'pre' || sw.center ? .9 : 1.3) ? 'slide' : 'none'; }
+    sw.mode = Math.abs(dx) > Math.abs(dy) * (phase !== 'run' || sw.center ? .9 : 1.3) ? 'slide' : 'none'; }
   if (sw.mode === 'slide') { const dt = Math.max(1, now - sw.lt); sw.vx = sw.vx * .6 + (e.clientX - sw.lx) / dt * .4; sw.lx = e.clientX; sw.lt = now; slideX = dx; } });
 function slideBack() { if (Math.abs(slideX) > .5) slideAnim = { from:slideX, to:0, t0:now, dur:260 }; }
-addEventListener('pointerup', e => { if (sw && !sw.mode && sw.center && (phase === 'pre' || phase === 'run')) { sw = null; tap(); return; }
+addEventListener('pointerup', e => { if (sw && !sw.mode && phase === 'view') { sw = null; exitView(); return; }
+  if (sw && !sw.mode && sw.center && (phase === 'pre' || phase === 'run')) { sw = null; tap(); return; }
   if (sw && sw.mode === 'slide') {
-    const pre = phase === 'pre', far = Math.abs(slideX) > W * (pre ? .16 : .28) || (Math.abs(sw.vx) > (pre ? .4 : .8) && Math.abs(slideX) > (pre ? 30 : 50));
-    if (far && phase === 'pre' && slideX > 0) { slideBack(); histCard(); }
+    const pre = phase === 'pre' || phase === 'view', far = Math.abs(slideX) > W * (pre ? .16 : .28) || (Math.abs(sw.vx) > (pre ? .4 : .8) && Math.abs(slideX) > (pre ? 30 : 50));
+    const swapTo = (fn, dir) => { slideAnim = { from:slideX, to:dir * W * 1.1, t0:now, dur:180, then:() => { fn(); slideX = -dir * W * .6; slideAnim = { from:slideX, to:0, t0:now, dur:260 }; } }; };
+    if (far && phase === 'pre' && slideX > 0) { if (hist.length) swapTo(() => showView(0), 1); else { slideBack(); toast('Nessun lotto passato, per ora'); } }
+    else if (far && phase === 'view' && slideX > 0) { if (viewI + 1 < hist.length) swapTo(() => showView(viewI + 1), 1); else { slideBack(); toast('È il primo lotto del livello'); } }
+    else if (far && phase === 'view') swapTo(() => viewI > 0 ? showView(viewI - 1) : exitView(), -1);
     else if (far && phase === 'pre') { slideAnim = { from:slideX, to:-W * 1.1, t0:now, dur:200, then:() => { skip(); slideX = W * .6; slideAnim = { from:slideX, to:0, t0:now, dur:280 }; } }; }
     else slideBack(); }
   sw = null; });
@@ -504,8 +526,9 @@ function frame(ts) {
   calm += (calmTo - calm) * Math.min(1, dt * 1.8);
   if (slideAnim) { const u = clamp((now - slideAnim.t0) / slideAnim.dur, 0, 1), k = slideAnim.to === 0 ? 1 - Math.pow(1 - u, 3) : u * u; slideX = slideAnim.from + (slideAnim.to - slideAnim.from) * k;
     if (u >= 1) { const th = slideAnim.then; slideAnim = null; if (th) th(); else slideX = 0; } }
-  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { const k = slideX < 0 ? 'salta' : 'storico'; if (w.dataset.k !== k) { w.innerHTML = k === 'salta' ? `${tileSvg([150, 140, 160])}<b>Salta</b><small>lascia per saltare il lotto</small>` : `${tileSvg([120, 130, 170])}<b>Lotti passati</b><small>lascia per vedere chi ha comprato</small>`; w.dataset.k = k; w.className = 'on'; }
-      w.style.opacity = clamp(Math.abs(slideX) / (W * (phase === 'pre' ? .16 : .28)), 0, 1); }
+  { const w = $('who'), drag = sw && sw.mode === 'slide' && Math.abs(slideX) > 8;
+    if (drag && phase === 'pre') { const k = slideX < 0 ? 'salta' : 'storico'; if (w.dataset.k !== k) { w.innerHTML = k === 'salta' ? `${tileSvg([150, 140, 160])}<b>Salta</b><small>lascia per saltare il lotto</small>` : `${tileSvg([120, 130, 170])}<b>Lotto passato</b><small>lascia per rivedere com’è finito</small>`; w.dataset.k = k; w.className = 'on'; }
+      w.style.opacity = clamp(Math.abs(slideX) / (W * .16), 0, 1); }
     else if (w.dataset.k === 'salta' || w.dataset.k === 'storico') { w.className = ''; w.style.opacity = ''; w.dataset.k = ''; } }
   const t = now / 1000; if (shock && now - shock.t > SHOCK_T * 1000) shock = null;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
@@ -579,7 +602,7 @@ function drawCenter(fl) {
   ring(RRING + 11, BASE - ZONE * TAU, BASE); ctx.strokeStyle = 'rgba(255,110,94,.7)'; ctx.lineWidth = 2 * sc; ctx.stroke(); ring(RRING - 11, BASE - ZONE * TAU, BASE); ctx.stroke();
   if (f < fe && phase !== 'pre') { const a0 = BASE - fe * TAU;
     ring(RRING, a0, HEAD); ctx.strokeStyle = 'rgba(79,227,154,.25)'; ctx.lineWidth = 22 * sc; ctx.stroke(); ring(RRING, a0, HEAD); ctx.strokeStyle = '#4fe39a'; ctx.lineWidth = 11 * sc; ctx.stroke(); }
-  const ringCol = phase === 'lost' && wonBy ? rgb(wonBy.col) : phase === 'won' || phase === 'fake' ? rgb(meCol) : '#f6c453';
+  const ringCol = (phase === 'lost' || phase === 'view') && wonBy ? rgb(wonBy.col) : phase === 'won' || phase === 'fake' ? rgb(meCol) : '#f6c453';
   if (f > .001 && f < ZONE && phase === 'run') { ring(RRING, BASE, HEAD); ctx.strokeStyle = `rgb(255,${90 + 60 * zp | 0},74)`; ctx.lineWidth = 15 * sc; ctx.stroke(); }
   else if (f > .001) { ring(RRING, BASE, HEAD); ctx.strokeStyle = ringCol; ctx.lineWidth = 13 * sc; ctx.stroke(); }
   { const a = BASE, pul = f < ZONE && phase === 'run' ? .5 + .5 * Math.sin(now / 110) : 0;
