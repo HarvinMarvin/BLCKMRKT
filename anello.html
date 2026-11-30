@@ -12,11 +12,11 @@
    PICTURE: il disco di facce inclinate che respirano; i rivali sono onde di luce del loro colore che scendono verso il centro
    COLOUR: notte prugna e oro; i giocatori nei colori della tavolozza scelta
    TYPE: Anton per prezzo e titoli, Inter per il resto · LAYOUT: lotto e cassa in alto, arena a tutto schermo, testo in basso */
-:root{--bg:#120914;--gold:#f6c453;--ink:#f7efe1;--muted:#b9a99f;--go:#4fe39a;--risk:#ff6b5e;--me:#5ee8ff}
+:root{--bg:#120914;--bg2:#281226;--gold:#f6c453;--ink:#f7efe1;--muted:#b9a99f;--go:#4fe39a;--risk:#ff6b5e;--me:#5ee8ff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
-.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 18px 28px;display:flex;gap:12px;align-items:flex-start;background:linear-gradient(#120914 52%,rgba(18,9,20,0));pointer-events:none}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 18px 28px;display:flex;gap:12px;align-items:flex-start;background:linear-gradient(var(--bg) 52%,transparent);pointer-events:none}
 .top .t{flex:1}
 .top small{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em}
 .top b{display:block;font-size:16px;line-height:1.25;font-weight:600}
@@ -31,16 +31,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #minl{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:12px;font-weight:700;color:#ffb3a6;background:rgba(18,9,20,.78);padding:3px 9px;border-radius:999px}
 #who{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.9);font-family:Anton,Impact,sans-serif;font-size:44px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,1.4,.4,1)}
 #who.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.bot{position:fixed;left:0;right:0;bottom:0;padding:22px 18px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(rgba(18,9,20,0),#120914 40%);display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.bot{position:fixed;left:0;right:0;bottom:0;padding:22px 18px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(transparent,var(--bg) 40%);display:flex;flex-direction:column;gap:2px;pointer-events:none}
 .bot p{margin:0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted)}
 .bot p b{color:var(--ink)}.bot p .go{color:var(--go)}.bot p .risk{color:var(--risk)}
 button{pointer-events:auto;font:700 17px Inter,system-ui,sans-serif;min-height:52px;border:0;border-radius:14px;background:var(--gold);color:#2a1606;letter-spacing:.02em;cursor:pointer;padding:0 22px}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .skip{align-self:center;background:none;color:var(--muted);min-height:44px;padding:0 16px;font:600 15px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}
 /* pannelli sopra l'arena: scelta colori, prove di abilità, classifica */
-.layer{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:radial-gradient(ellipse at 50% 40%,rgba(58,26,46,.86),rgba(10,4,9,.94));z-index:5}
+.layer{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--bg2) 86%,transparent),color-mix(in srgb,var(--bg) 94%,transparent));z-index:5}
 .layer.on{display:flex}
-.card{width:min(100%,440px);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:22px 18px;border-radius:22px;background:linear-gradient(180deg,rgba(40,18,38,.92),rgba(20,8,20,.92));border:1px solid rgba(246,196,83,.45);box-shadow:0 0 0 1px rgba(246,196,83,.08),0 0 44px rgba(246,196,83,.18),inset 0 0 30px rgba(246,196,83,.06)}
+.card{width:min(100%,440px);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:22px 18px;border-radius:22px;background:linear-gradient(180deg,color-mix(in srgb,var(--bg2) 92%,transparent),color-mix(in srgb,var(--bg) 92%,transparent));border:1px solid rgba(246,196,83,.45);box-shadow:0 0 0 1px rgba(246,196,83,.08),0 0 44px rgba(246,196,83,.18),inset 0 0 30px rgba(246,196,83,.06)}
 .card h2{margin:0;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:32px;line-height:1.05;letter-spacing:.01em;color:#ffe3a3;text-shadow:0 0 18px rgba(246,196,83,.45)}
 .card p{margin:0;color:var(--muted);font-size:15px}
 .card .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -59,7 +59,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .rank small{display:block;color:var(--muted);font-size:12px}
 #sk .card{gap:10px;padding:18px 14px}
 #sk h2{font-size:28px}
-#skst{position:relative;width:100%;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#2a1230,#0c050d);border:1px solid rgba(246,196,83,.3);touch-action:none}
+#skst{position:relative;width:100%;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,var(--bg2),var(--bg));border:1px solid rgba(246,196,83,.3);touch-action:none}
 #skst canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #skres{min-height:22px;text-align:center;font-weight:700}
 #skgo{width:100%}
@@ -119,10 +119,10 @@ const ITEMS = [
    A volte un pezzo che compri ha qualcosa che non torna: Torre o Puzzle. Se la vinci ti ridanno i soldi, se la perdi era un falso e vale poco. */
 const LOTS = 8, DUR = 10, CASH = 8000, FAKE_P = .2, FAKE_VAL = .15;
 const PALETTES = [
-  { name:'Aurora', cols:[['Ciano', [94, 232, 255]], ['Magenta', [255, 94, 210]], ['Viola', [160, 130, 255]], ['Menta', [110, 255, 170]], ['Perla', [236, 240, 255]]] },
-  { name:'Corallo', cols:[['Corallo', [255, 122, 96]], ['Rosa', [255, 92, 164]], ['Lilla', [196, 142, 255]], ['Acqua', [80, 222, 232]], ['Pesca', [255, 198, 164]]] },
-  { name:'Abisso', cols:[['Turchese', [40, 230, 200]], ['Blu', [84, 150, 255]], ['Indaco', [132, 112, 255]], ['Ghiaccio', [196, 240, 255]], ['Smeraldo', [72, 224, 122]]] },
-  { name:'Gemme', cols:[['Rubino', [255, 72, 104]], ['Smeraldo', [60, 232, 142]], ['Zaffiro', [74, 124, 255]], ['Ametista', [194, 92, 255]], ['Acquamarina', [124, 242, 240]]] }
+  { name:'Aurora', theme:{ hue:196, spread:-74, sat:74, bg:['#18304e', '#0b1528', '#03060e'], css:['#0a1222', '#16233c'], mul:'rgba(50,82,130,1)' }, cols:[['Ciano', [94, 232, 255]], ['Magenta', [255, 94, 210]], ['Viola', [160, 130, 255]], ['Menta', [110, 255, 170]], ['Perla', [236, 240, 255]]] },
+  { name:'Corallo', theme:{ hue:42, spread:70, sat:80, bg:['#3a1a2e', '#1c0c1d', '#0a0409'], css:['#120914', '#281226'], mul:'rgba(110,52,90,1)' }, cols:[['Corallo', [255, 122, 96]], ['Rosa', [255, 92, 164]], ['Lilla', [196, 142, 255]], ['Acqua', [80, 222, 232]], ['Pesca', [255, 198, 164]]] },
+  { name:'Abisso', theme:{ hue:172, spread:-52, sat:70, bg:['#0e3238', '#06181d', '#020909'], css:['#04100f', '#0b2226'], mul:'rgba(30,92,96,1)' }, cols:[['Turchese', [40, 230, 200]], ['Blu', [84, 150, 255]], ['Indaco', [132, 112, 255]], ['Ghiaccio', [196, 240, 255]], ['Smeraldo', [72, 224, 122]]] },
+  { name:'Gemme', theme:{ hue:322, spread:48, sat:72, bg:['#3c0f34', '#1d0719', '#09020a'], css:['#10040e', '#2a0c24'], mul:'rgba(122,38,100,1)' }, cols:[['Rubino', [255, 72, 104]], ['Smeraldo', [60, 232, 142]], ['Zaffiro', [74, 124, 255]], ['Ametista', [194, 92, 255]], ['Acquamarina', [124, 242, 240]]] }
 ];
 // i rivali: sempre gli stessi quattro, ognuno con il suo modo di fare
 const CHARS = [
@@ -160,13 +160,14 @@ for (let i = 0; i < NR; i++) {
   }
 }
 tiles.sort((p, q) => q.y - p.y);
-let W = 0, H = 0, cx = 0, cy = 0, K = 1, dpr = 1, bg = null;
+let W = 0, H = 0, cx = 0, cy = 0, K = 1, dpr = 1, bg = null, TH = null;
 function size() {
   dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   K = Math.min(W / 390, H / 800) * (W > 700 ? .9 : 1); cx = W / 2; cy = H * .5;
   bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7);
-  bg.addColorStop(0, '#3a1a2e'); bg.addColorStop(.45, '#1c0c1d'); bg.addColorStop(1, '#0a0409');
+  TH = (pal || PALETTES[1]).theme; bg.addColorStop(0, TH.bg[0]); bg.addColorStop(.45, TH.bg[1]); bg.addColorStop(1, TH.bg[2]);
+  document.documentElement.style.setProperty('--bg', TH.css[0]); document.documentElement.style.setProperty('--bg2', TH.css[1]);
 }
 const P = { x:0, y:0 };
 function proj(x, y, z) { const yv = y * cb + z * sb, dv = -y * sb + z * cb, s = F / (F - dv) * K; P.x = cx + x * s; P.y = cy - yv * s; return s; }
@@ -181,7 +182,7 @@ function setupScreen(step) {
   if (step === 1) {
     c.innerHTML = `<h2>BLCK MRKT · L’anello</h2><p>Scegli la tavolozza della serata.</p>` +
       PALETTES.map((p, i) => `<button class="pal" data-p="${i}"><span>${p.name}</span><span class="dots">${p.cols.map(x => `<i class="dot" style="background:${rgb(x[1])};box-shadow:0 0 10px ${rgb(x[1], .7)}"></i>`).join('')}</span></button>`).join('');
-    c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pal = PALETTES[+b.dataset.p]; setupScreen(2); });
+    c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pal = PALETTES[+b.dataset.p]; size(); setupScreen(2); });
   } else if (step === 2) {
     c.innerHTML = `<h2>Tu che colore sei?</h2><p>Gli altri quattro colori sono i tuoi rivali.</p><div class="colors">` +
       pal.cols.map((x, i) => `<div><button data-c="${i}" aria-label="${x[0]}" style="background:${rgb(x[1])};box-shadow:0 0 18px ${rgb(x[1], .6)}"></button><span>${x[0]}</span></div>`).join('') + '</div>';
@@ -264,9 +265,9 @@ function skip() {
   phase = 'skip'; setC('Saltato'); $('msg').innerHTML = 'Lotto saltato: nessuno lo voleva davvero.'; done(); }
 function reveal() { const real = rivals.filter(r => r.real), all = rivals.length;
   return real.length === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Volevano comprare davvero: ${real.map(r => `<b style="color:${rgb(r.col)}">${esc(r.ch.name)}</b>`).join(', ')}.`; }
-function done() { calmTo = 1; hud(); guard = performance.now() + 900; $('skip').hidden = true;
+function done() { calmTo = 1; hud(); guard = performance.now() + 250; $('skip').hidden = true;
   if (phase === 'won') try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
-  setTimeout(() => { if (['won', 'lost', 'skip', 'end'].includes(phase)) setC(idx + 1 >= LOTS ? 'Tocca per la classifica' : 'Tocca per il prossimo'); }, 1300); }
+  setTimeout(() => { if (['won', 'lost', 'skip', 'end'].includes(phase)) setC(idx + 1 >= LOTS ? 'Tocca per la classifica' : 'Tocca per il prossimo'); }, 900); }
 function tap() {
   const n = performance.now(); if (n < guard) return;
   if (phase === 'pre') return start();
@@ -390,7 +391,7 @@ function frame(ts) {
     proj(ro * c1, ro * s1, zo); const x2 = P.x, y2 = P.y; proj(ri * c1, ri * s1, zi); const x3 = P.x, y3 = P.y;
     if (Math.max(x0, x1, x2, x3) < -20 || Math.min(x0, x1, x2, x3) > W + 20 || Math.max(y0, y1, y2, y3) < -20 || Math.min(y0, y1, y2, y3) > H + 20) continue;
     const nx = -ca * sph, ny = -sa * sph, nz = cph, dot = (nx * LX + ny * LY + nz * LZ) / LN, spec = Math.pow(Math.max(0, dot), 18), out = (tl.rc - RIN) / (ROUT - RIN);
-    let [R, G, B] = hsl(42 + 10 * Math.sin(tl.ac + t * .22) - 70 * out + 8 * wave, 80 - 14 * out, 9 + 36 * Math.max(0, dot) * (1 - out * .3));
+    let [R, G, B] = hsl(TH.hue + 10 * Math.sin(tl.ac + t * .22) - TH.spread * out + 8 * wave, TH.sat - 14 * out, 9 + 36 * Math.max(0, dot) * (1 - out * .3));
     if (gc) { const m = Math.min(1, g * 1.35), k = .55 + .45 * Math.max(0, dot); R += (gc[0] * k - R) * m; G += (gc[1] * k - G) * m; B += (gc[2] * k - B) * m; }
     if (fl && flash) { const m = fl * .7 * Math.exp(-(((tl.rc - RIN) / 160) ** 2)); R += (flash.col[0] - R) * m; G += (flash.col[1] - G) * m; B += (flash.col[2] - B) * m; }
     if (sk > .01) { const m = Math.min(1, sk * shock.k), c = shock.col; R += (c[0] - R) * m; G += (c[1] - G) * m; B += (c[2] - B) * m; }
@@ -421,7 +422,7 @@ function frame(ts) {
 }
 function drawCenter(fl) {
   ring(RRING + 26, 0, Math.PI * 2); ctx.closePath();
-  { const s = proj(0, 0, 0), g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, (RRING + 26) * s); g.addColorStop(0, '#24122a'); g.addColorStop(1, '#0d060f'); ctx.fillStyle = g; ctx.fill(); }
+  { const s = proj(0, 0, 0), g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, (RRING + 26) * s); g.addColorStop(0, TH.css[1]); g.addColorStop(1, TH.css[0]); ctx.fillStyle = g; ctx.fill(); }
   const sc = proj(0, 0, 0); ctx.lineCap = 'round';
   ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(246,196,83,.16)'; ctx.lineWidth = 13 * sc; ctx.stroke();
   // la stima sta sempre a sinistra: il giallo parte da destra, passa la stima e torna a destra fino al minimo
@@ -452,7 +453,7 @@ function drawCenter(fl) {
     const pad = shadowImg.pad * k; ctx.drawImage(shadowImg.cv, ix - pad, iy - pad + 6 * s0, w + pad * 2, h + pad * 2); ctx.drawImage(limg, ix, iy, w, h); ctx.restore();
     ctx.save(); ring(RRING - 8, 0, Math.PI * 2); ctx.closePath(); ctx.clip(); ctx.beginPath(); ctx.rect(0, oy, W, H); ctx.clip();
     ctx.drawImage(limg, ix, iy, w, h); ctx.globalCompositeOperation = 'multiply';
-    const gm = ctx.createLinearGradient(0, oy, 0, oy + rr); gm.addColorStop(0, 'rgba(255,255,255,1)'); gm.addColorStop(.3, 'rgba(110,52,90,1)'); gm.addColorStop(1, 'rgba(26,9,28,1)');
+    const gm = ctx.createLinearGradient(0, oy, 0, oy + rr); gm.addColorStop(0, 'rgba(255,255,255,1)'); gm.addColorStop(.3, TH.mul); gm.addColorStop(1, TH.css[0]);
     ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy, rr * 2, rr); ctx.restore(); }
   // segni di pressione dei rivali sul bordo dell'anello
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
