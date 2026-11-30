@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>BLCK MRKT · Anello</title>
+<title>BLCK MRKT - FLOW</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -199,7 +199,7 @@ function pickColors(pi, mi) { palI = pi; meI = mi; pal = PALETTES[pi]; meCol = p
 function setupScreen(step) {
   const c = $('setupc'), sv = load();
   if (step === 1) {
-    c.innerHTML = `<h2>BLCK MRKT · L’anello</h2>` + (sv ? `<button id="cont">Continua: ${esc(LEVELS[sv.level].name)} · serata ${sv.night + 1}</button><p>Oppure scegli una tavolozza per ricominciare.</p>` : '<p>Scegli la tavolozza.</p>') +
+    c.innerHTML = `<h2>BLCK MRKT - FLOW</h2>` + (sv ? `<button id="cont">Continua: ${esc(LEVELS[sv.level].name)} · serata ${sv.night + 1}</button><p>Oppure scegli una tavolozza per ricominciare.</p>` : '<p>Scegli la tavolozza.</p>') +
       PALETTES.map((p, i) => `<button class="pal" data-p="${i}"><span>${p.name}</span><span class="dots">${p.cols.map(x => `<i class="dot" style="background:${rgb(x[1])};box-shadow:0 0 10px ${rgb(x[1], .7)}"></i>`).join('')}</span></button>`).join('');
     if (sv) $('cont').onclick = () => { pickColors(sv.palI, sv.meI); prog = { level:sv.level, night:sv.night, cash:sv.cash }; $('setup').classList.remove('on'); nightIntro(); };
     c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { palI = +b.dataset.p; pal = PALETTES[palI]; size(); setupScreen(2); });
