@@ -451,7 +451,7 @@ cv.addEventListener('pointerdown', e => {
   if (phase === 'run' && !slideAnim && !inEll(e.clientX, e.clientY, RRING - 6)) { const ex = e.clientX, ey = e.clientY, hit = [];
     for (const r of rivals) { if (r.a < .2 || now < r.hide) continue; let on = false;
       if (r.charging) { const hs = Math.PI / 4; for (let a = -hs; a <= hs + .001; a += .07) { const s = proj(Math.cos(r.th + a) * (RRING + 30), Math.sin(r.th + a) * (RRING + 30), 0); if (Math.hypot(P.x - ex, P.y - ey) < 32 * s + 14) { on = true; break; } } }
-      if (!on && (r.charging || (false && !inCenter(ex, ey)))) { const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0); on = Math.hypot(P.x - ex, P.y - ey) < 70 * s; }
+      if (!on && (r.charging || !inCenter(ex, ey))) { const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0); on = Math.hypot(P.x - ex, P.y - ey) < 95 * s; }
       if (on) hit.push(r); }
     if (hit.length) { e.preventDefault(); hit.forEach(chase); sw = { x:ex, y:ey, t:now, mode:'chase', vx:0, lx:ex, lt:now, center:false }; return; } }
   if ((phase === 'run' || phase === 'pre' || phase === 'view') && !slideAnim) { e.preventDefault(); sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now, center:inCenter(e.clientX, e.clientY) }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
@@ -676,7 +676,10 @@ const glow = (x, X, Y, r, col, a) => { const g = x.createRadialGradient(X, Y, 0,
 /* Persuadilo: contesa con un rivale. Una delle tre varianti a caso, un solo tentativo */
 function skillPersuadi(rv, p, done, forceV) {
   const V = forceV || ['cerchio', 'botte', 'sfera'][Math.floor(rnd() * 3)];
-  const HOW = { cerchio:'Ferma il cerchio dorato quando tocca il tuo. Basta un punto.', botte:'Ferma la palla dorata quando tocca la botte del tuo colore. Basta un punto.', sfera:'Ferma la sfera dorata quando è nella zona del tuo colore.' };
+  const HOW = { cerchio:`Ferma il cerchio di ${rv.ch.name} quando tocca il tuo. Basta un punto.`, botte:`Ferma la palla di ${rv.ch.name} quando tocca la botte del tuo colore. Basta un punto.`, sfera:`Ferma la sfera di ${rv.ch.name} quando è nella zona del tuo colore.` };
+  const RC = rv.col, ball = (bx, by, br) => { const g = x.createRadialGradient(bx - br * .35, by - br * .4, br * .1, bx, by, br); g.addColorStop(0, rgb(mix(RC, [255, 255, 255], .7))); g.addColorStop(.45, rgb(RC)); g.addColorStop(1, rgb(mix(RC, [0, 0, 0], .45)));
+    x.fillStyle = g; x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill(); x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 2; x.stroke(); };
+  const zfill = (zc, y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgb(mix(zc, [255, 255, 255], .35))); g.addColorStop(.5, rgb(zc)); g.addColorStop(1, rgb(mix(zc, [0, 0, 0], .4))); return g; };
   const st = skOpen(`Contesa con ${rv.ch.name}`, `Lo volete tutti e due a ${eur(p)}. ${HOW[V]}`, V === 'sfera' ? 'min(64vw,320px)' : 'min(26vw,130px)');
   $('skt').style.color = rgb(rv.col);
   const o = mkCanvas(st), x = o.x, b = $('skgo'); b.textContent = 'Ferma';
@@ -691,16 +694,16 @@ function skillPersuadi(rv, p, done, forceV) {
       x.strokeStyle = 'rgba(246,196,83,.22)'; x.lineWidth = S * .05; x.beginPath(); x.arc(X, Y, R, 0, Math.PI * 2); x.stroke();
       x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgb(zc, .35); x.lineWidth = S * .13; x.beginPath(); x.arc(X, Y, R, q.arcC - q.arcW / 2, q.arcC + q.arcW / 2); x.stroke();
       x.strokeStyle = rgb(zc); x.lineWidth = S * .07; x.beginPath(); x.arc(X, Y, R, q.arcC - q.arcW / 2, q.arcC + q.arcW / 2); x.stroke();
-      const bx = X + Math.cos(q.ang) * R, by = Y + Math.sin(q.ang) * R; glow(x, bx, by, sr * 3.2, [255, 214, 120], .55); x.globalCompositeOperation = 'source-over';
-      x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(bx, by, sr, 0, Math.PI * 2); x.fill(); return; }
+      const bx = X + Math.cos(q.ang) * R, by = Y + Math.sin(q.ang) * R; glow(x, bx, by, sr * 3.4, RC, .6); x.globalCompositeOperation = 'source-over';
+      ball(bx, by, sr * 1.25); return; }
     const g = geo(t), cyy = H / 2; x.strokeStyle = 'rgba(246,196,83,.35)'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(g.pad, 12, g.TW, g.th, 10); x.stroke();
     x.save(); x.beginPath(); x.roundRect(g.pad, 12, g.TW, g.th, 10); x.clip(); x.globalCompositeOperation = 'lighter';
     glow(x, g.zx, cyy, g.gw * .9, zc, .35);
-    x.globalCompositeOperation = 'source-over'; x.fillStyle = rgb(zc);
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = zfill(zc, cyy - g.gh / 2, cyy + g.gh / 2);
     if (V === 'cerchio') { x.beginPath(); x.arc(g.zx, cyy, g.gh / 2, 0, Math.PI * 2); x.fill(); }
     else { const l = g.zx - g.gw / 2, r = g.zx + g.gw / 2, tp = cyy - g.gh / 2, bt = cyy + g.gh / 2, k = g.gw * .1; x.beginPath(); x.moveTo(l + k, tp); x.lineTo(r - k, tp); x.bezierCurveTo(r - k * .2, tp + g.gh * .25, r, cyy - g.gh * .1, r, cyy); x.bezierCurveTo(r, cyy + g.gh * .1, r - k * .2, bt - g.gh * .25, r - k, bt); x.lineTo(l + k, bt); x.bezierCurveTo(l + k * .2, bt - g.gh * .25, l, cyy + g.gh * .1, l, cyy); x.bezierCurveTo(l, cyy - g.gh * .1, l + k * .2, tp + g.gh * .25, l + k, tp); x.fill(); }
-    x.globalCompositeOperation = 'lighter'; glow(x, g.nx, cyy, g.wr * 2.4, [255, 214, 120], .55); x.globalCompositeOperation = 'source-over';
-    x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(g.nx, cyy, g.wr, 0, Math.PI * 2); x.fill(); x.restore(); };
+    x.globalCompositeOperation = 'lighter'; glow(x, g.nx, cyy, g.wr * 2.4, RC, .6); x.globalCompositeOperation = 'source-over';
+    ball(g.nx, cyy, g.wr); x.restore(); };
   const loop = n => { if (!skAlive) { o.ro.disconnect(); return; } if (phase2 === 'run') lastT = (n - t0) / 1000; draw(lastT); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const stop = e => { if (e) e.preventDefault(); if (phase2 !== 'run') return; phase2 = 'done';
@@ -714,16 +717,16 @@ function skillTorre(done) {
   const { Engine, Bodies, Body, Composite } = Matter;
   const st = skOpen('Torre', 'Qualcosa non torna. Lascia cadere la placca: se regge, ti accorgi del falso.', 'min(70vh,420px)');
   const o = mkCanvas(st), x = o.x, b = $('skgo'); b.textContent = 'Lascia';
-  const PW = 260, PH = 80, DEPTH = 170, LIFT = 380, RANGE = 320, PER = 1.35, STEP = 1000 / 240, BASE_TOP = 700;
+  const PW = 240, BW = 300, PH = 80, DEPTH = 170, LIFT = 150, RANGE = 300, PER = 2.8, STEP = 1000 / 240, BASE_TOP = 700;
   const ease2 = u => (1 - Math.cos(2 * Math.PI * u)) / 2, slideX = s => RANGE * (1 - 2 * ease2(s / PER)), slideV = s => -RANGE * 2 * Math.PI / PER * Math.sin(2 * Math.PI * s / PER);
   const engine = Engine.create(); engine.gravity.y = 9.8;
-  const base = Bodies.rectangle(0, BASE_TOP + PH / 2, PW, PH, { isStatic:true, friction:.9, restitution:.02 });
+  const base = Bodies.rectangle(0, BASE_TOP + PH / 2, BW, PH, { isStatic:true, friction:.9, restitution:.02 });
   const plate = Bodies.rectangle(slideX(0), BASE_TOP - LIFT - PH / 2, PW, PH, { isStatic:true, friction:.9, frictionStatic:1.2, restitution:.04, density:.004, slop:.02 });
   Composite.add(engine.world, [base, plate]);
   let ph = 'slide', t0 = performance.now(), rest = 0, acc = 0, last2 = 0, S = 1;
   const iso = (X, Y, Z) => [(X - Z) * .866 * S, ((X + Z) * .5 - Y) * S];
   const L = (() => { const l = [.35, 1, .55], n = Math.hypot(...l); return l.map(v => v / n); })();
-  const box = (body, col, edge) => { const c = body.position, a = body.angle, ca = Math.cos(a), sa = Math.sin(a), hw = PW / 2, hh = PH / 2, hd = DEPTH / 2;
+  const box = (body, col, edge, bw) => { const c = body.position, a = body.angle, ca = Math.cos(a), sa = Math.sin(a), hw = (bw || PW) / 2, hh = PH / 2, hd = DEPTH / 2;
     const Pt = (lx, ly, lz) => [c.x + lx * ca - ly * sa, BASE_TOP - (c.y + lx * sa + ly * ca), lz], C = {};
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) C[`${sx}${sy}${sz}`] = Pt(sx * hw, sy * hh, sz * hd);
     const n2 = (lx, ly) => [lx * ca - ly * sa, -(lx * sa + ly * ca)];
@@ -743,11 +746,11 @@ function skillTorre(done) {
     x.clearRect(0, 0, o.W, o.H); x.save(); x.translate(o.W / 2, o.H * .74);
     x.globalCompositeOperation = 'lighter'; const bq = iso(0, 0, 0); glow(x, bq[0], bq[1], 300 * S, [246, 196, 83], .22); const pq = iso(plate.position.x, BASE_TOP - plate.position.y, 0); glow(x, pq[0], pq[1], 230 * S, meCol, .3); x.globalCompositeOperation = 'source-over';
     const behind = plate.position.y > BASE_TOP + PH; if (behind) box(plate, meCol, mix(meCol, [255, 255, 255], .5));
-    box(base, [246, 196, 83], [255, 236, 190]); if (!behind) box(plate, meCol, mix(meCol, [255, 255, 255], .5)); x.restore();
+    box(base, [246, 196, 83], [255, 236, 190], BW); if (!behind) box(plate, meCol, mix(meCol, [255, 255, 255], .5)); x.restore();
     requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const act = e => { if (e) e.preventDefault(); if (ph !== 'slide') return; const s = (performance.now() - t0) / 1000;
-    Body.setStatic(plate, false); Body.setPosition(plate, { x:slideX(s), y:plate.position.y }); Body.setVelocity(plate, { x:slideV(s) * STEP / 1000, y:0 }); ph = 'fall'; b.textContent = '…'; };
+    Body.setStatic(plate, false); Body.setPosition(plate, { x:slideX(s), y:plate.position.y }); Body.setVelocity(plate, { x:slideV(s) * Body._baseDelta / 1000, y:0 }); /* Matter 0.19: velocità per 16,7 ms */ ph = 'fall'; b.textContent = '…'; };
   st.onpointerdown = act; b.onpointerdown = e => { if (ph === 'slide') act(e); };
 }
 
