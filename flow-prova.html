@@ -186,7 +186,14 @@ const lui = ch => ch.f ? 'lei' : 'lui';
 function short(n) { let t = n.split(/[,(]/)[0].trim(); if (t.length <= 28) return t;
   const w = t.split(' '); t = ''; for (const x of w) { if ((t + " " + x).trim().length > 28) break; t = (t + ' ' + x).trim(); }
   return t.replace(/\s+(di|da|del|della|dei|con|in|a|e|per|su|tra|il|la|lo|le|gli|un|una|d’|anni)$/i, ''); }
-const limg = new Image(); let shadowImg = null;
+const limg = new Image(); let shadowImg = null, simg = null;
+// l'oggetto rimpicciolito una volta sola, in alta qualità: niente scatti di ridimensionamento a ogni fotogramma
+function scaledImg(im, w, h) { const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
+  if (simg && simg.src === im.src && Math.abs(simg.pw - pw) / pw < .03) return simg.cv;
+  let src = im, sw = im.naturalWidth, sh = im.naturalHeight;
+  while (sw > pw * 2 && sh > ph * 2) { const t = document.createElement('canvas'); t.width = Math.round(sw / 2); t.height = Math.round(sh / 2); const tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(src, 0, 0, t.width, t.height); src = t; sw = t.width; sh = t.height; }
+  const c = document.createElement('canvas'); c.width = pw; c.height = ph; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, pw, ph);
+  simg = { cv:c, pw, src:im.src }; return c; }
 function makeShadow(im) { const pad = Math.round(Math.max(im.naturalWidth, im.naturalHeight) * .12), c = document.createElement('canvas');
   c.width = im.naturalWidth + pad * 2; c.height = im.naturalHeight + pad * 2; const x = c.getContext('2d');
   x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = pad * .7; x.shadowOffsetY = pad * .25; x.drawImage(im, pad, pad); x.globalCompositeOperation = 'destination-out'; x.drawImage(im, pad, pad);
@@ -650,13 +657,13 @@ function drawCenter(fl) {
   if (fl && flash) { ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = rgb(flash.col, fl * .9); ctx.lineWidth = (13 + 40 * (1 - fl)) * sc; ctx.stroke(); }
   // l'oggetto: sotto dentro il cerchio, sopra esce sopra l'anello
   if (limg.complete && limg.naturalWidth) {
-    const s0 = proj(0, 0, 0), ox = P.x, oy = P.y, rr = RRING * s0, br = 1 + .012 * Math.sin(now / 900);
+    const s0 = proj(0, 0, 0), ox = P.x, oy = P.y, rr = RRING * s0, br = 1;
     const k = Math.min(rr * 1.62 / limg.naturalWidth, rr * 2.05 / limg.naturalHeight) * br, w = limg.naturalWidth * k, h = limg.naturalHeight * k, ix = ox - w / 2, iy = oy - h * .62;
     if (!shadowImg || shadowImg.src !== limg.src) shadowImg = makeShadow(limg);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, oy); ctx.clip();
-    const pad = shadowImg.pad * k; ctx.drawImage(shadowImg.cv, ix - pad, iy - pad + 6 * s0, w + pad * 2, h + pad * 2); ctx.drawImage(limg, ix, iy, w, h); ctx.restore();
+    const si = scaledImg(limg, w, h), pad = shadowImg.pad * k; ctx.drawImage(shadowImg.cv, ix - pad, iy - pad + 6 * s0, w + pad * 2, h + pad * 2); ctx.drawImage(si, ix, iy, w, h); ctx.restore();
     ctx.save(); ring(RRING - 8, 0, Math.PI * 2); ctx.closePath(); ctx.clip(); ctx.beginPath(); ctx.rect(0, oy, W, H); ctx.clip();
-    ctx.drawImage(limg, ix, iy, w, h); ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(si, ix, iy, w, h); ctx.globalCompositeOperation = 'multiply';
     const gm = ctx.createLinearGradient(0, oy, 0, oy + rr); gm.addColorStop(0, 'rgba(255,255,255,1)'); gm.addColorStop(.3, TH.mul); gm.addColorStop(1, TH.css[0]);
     ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy, rr * 2, rr); ctx.restore(); }
   // segni di pressione dei rivali sul bordo dell'anello
