@@ -21,7 +21,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .home{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:7;font:700 13px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(246,196,83,.45)}
 .home:focus-visible{outline:2px solid #fff}
 .top small{display:block;font-size:11px;color:var(--muted);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top b{display:block;font-size:15px;line-height:1.3;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+.top b{display:block;font-size:15px;line-height:1.3;font-weight:600;white-space:nowrap;overflow:hidden;opacity:.92}
 .top .est{font-size:13px;color:var(--gold);font-weight:600}
 .top .tot{flex:none;text-align:right;font-size:12px;color:var(--muted);line-height:1.3}
 .top .tot b{display:inline;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}.top .tot b.live{color:var(--go)}
@@ -171,6 +171,10 @@ const CASTS = [
     { name:'Ottavio', f:0, trait:'Bluffa spesso, poi colpisce', lo:.3, hi:.85, bluff:.55 } ]
 ];
 const lui = ch => ch.f ? 'lei' : 'lui';
+// nome corto: fino alla prima virgola e al massimo 28 caratteri, tagliando tra le parole e senza puntini
+function short(n) { let t = n.split(/[,(]/)[0].trim(); if (t.length <= 28) return t;
+  const w = t.split(' '); t = ''; for (const x of w) { if ((t + " " + x).trim().length > 28) break; t = (t + ' ' + x).trim(); }
+  return t.replace(/\s+(di|da|del|della|dei|con|in|a|e|per|su|tra|il|la|lo|le|gli|un|una|d’|anni)$/i, ''); }
 const limg = new Image(); let shadowImg = null;
 function makeShadow(im) { const pad = Math.round(Math.max(im.naturalWidth, im.naturalHeight) * .12), c = document.createElement('canvas');
   c.width = im.naturalWidth + pad * 2; c.height = im.naturalHeight + pad * 2; const x = c.getContext('2d');
@@ -291,7 +295,7 @@ function newLot() {
   rivals = who.map((ch, i) => mkRival(ch, gap, lo, hi, slots[i] + (rnd() - .5) * .25, keen)).sort((p, q) => q.P - p.P);
   phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null; shock = null; calmTo = 1;
   $('skip').hidden = false; $('who').className = ''; $('pv').style.color = '';
-  limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
+  limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = short(lot.name); $('lest').textContent = 'Stima ' + eur(lot.est);
   $('lnum').textContent = `Lotto ${idx + 1} di ${night.lots.length} · serata ${prog.night + 1} · ${LV().name.toLowerCase()}`; hud(); drawObj();
   $('lwant').textContent = wants(lot) ? 'ti serve' : '';
   setC('Tocca qui per partire', '');
@@ -325,7 +329,7 @@ function habit(ch) { const L = hist.filter(h => h.ch === ch); if (!L.length) ret
 function showView(i) {
   if (!live) live = { lot, price, phase, rivals, wonBy, msg:$('msg').innerHTML, lnum:$('lnum').textContent, lwant:$('lwant').textContent };
   viewI = i; const h = hist[i]; lot = h.lot; price = h.p; phase = 'view'; rivals = []; wonBy = h.col ? { col:h.col } : null; calmTo = 1; shock = null; flash = null;
-  limg.src = lot.img; $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est); $('lwant').textContent = '';
+  limg.src = lot.img; $('lname').textContent = short(lot.name); $('lest').textContent = 'Stima ' + eur(lot.est); $('lwant').textContent = '';
   $('lnum').textContent = `Lotto passato · ${i === 0 ? 'il precedente' : (i + 1) + ' fa'}`; $('minl').textContent = 'minimo ' + eur(lot.floor);
   $('pv').style.color = h.col ? rgb(h.col) : '';
   if (h.who === 'none') { showWho('Invenduto', [150, 140, 160], `arrivato al minimo, ${eur(lot.floor)}`); setC('Nessuno l’ha preso'); }
@@ -333,7 +337,7 @@ function showView(i) {
   else { showWho(h.ch.name, h.col, `l’ha preso ${lui(h.ch)} a ${eur(h.p)}`); setC(`Preso da ${h.ch.name}`, [255, 255, 255]); }
   $('msg').innerHTML = `${h.ch ? esc(habit(h.ch)) + ' ' : ''}Trascina a destra per andare più indietro, a sinistra per tornare al lotto.`; $('skip').hidden = true;
 }
-function exitView() { if (!live) return; ({ lot, price, phase, rivals, wonBy } = live); viewI = -1; limg.src = lot.img; $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
+function exitView() { if (!live) return; ({ lot, price, phase, rivals, wonBy } = live); viewI = -1; limg.src = lot.img; $('lname').textContent = short(lot.name); $('lest').textContent = 'Stima ' + eur(lot.est);
   $('lnum').textContent = live.lnum; $('lwant').textContent = live.lwant; $('minl').textContent = 'minimo ' + eur(lot.floor); $('msg').innerHTML = live.msg; $('pv').style.color = '';
   $('who').className = ''; setC('Tocca qui per partire'); $('skip').hidden = false; live = null; }
 function histCard() {
