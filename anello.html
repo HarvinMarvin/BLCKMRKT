@@ -30,6 +30,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #price b{display:block;color:#fff1d6;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:40px;line-height:1;letter-spacing:.01em}
 #price small{display:block;font-size:12px;color:#f3d9a8;margin-top:4px}
 #price em{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--gold);margin-top:5px;letter-spacing:.02em}
+.hl{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}
+.hr{display:grid;grid-template-columns:42px minmax(0,1fr) 10px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(246,196,83,.12)}
+.hr b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hr small{color:var(--muted);font-size:13px}
+.ht{width:42px;height:42px;border-radius:10px;background:#0b050c center/80% no-repeat}.hc{width:10px;height:10px;border-radius:50%}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translate(-50%,8px);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:4;font-size:13px;color:#fff;background:rgba(8,3,10,.8);padding:6px 12px;border-radius:999px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #minl{position:fixed;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-size:12px;font-weight:700;color:#ffb3a6;background:rgba(18,9,20,.78);padding:3px 9px;border-radius:999px}
@@ -292,7 +296,7 @@ function newLot() {
   $('lwant').textContent = wants(lot) ? 'Ti serve per l’obiettivo' : '';
   setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 && prog.level === 0 && prog.night === 0 ? 'Il giallo è il prezzo: si mangia fino alla zona rossa, dove l’asta finisce. La tacca verde è la stima. Chi scende verso il centro vuole comprare.'
-    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire, trascina di lato per saltarlo.`;
+    : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire. Trascina a sinistra per saltarlo, a destra per i lotti passati.`;
 }
 function hud() { $('cash').textContent = eur(prog.cash); }
 const setC = (t, col) => { const e = $('pc'); e.textContent = t; e.style.color = col ? rgb(col) : ''; };
@@ -311,8 +315,20 @@ function buy() {
 }
 // conta per l'obiettivo un pezzo comprato e tenuto
 function counts(p) { const o = OB(); if (o.type === 'cat') return lot.cat === o.cat; if (o.type === 'catUnder') return lot.cat === o.cat && p < lot.est; if (o.type === 'half') return p <= lot.est / 2; return false; }
+// storico del livello: chi ha preso cosa e a quanto, per imparare le abitudini dei rivali
+const hist = [];
+function record(who, ch, p) { hist.unshift({ name:lot.name, img:lot.img, est:lot.est, who, ch, col:ch ? ch.col : who === 'me' ? meCol : null, p, night:prog.night + 1 }); if (hist.length > 60) hist.pop(); }
+function histCard() {
+  const back = phase; phase = 'hist';
+  const per = chars.map(ch => { const L = hist.filter(h => h.ch === ch); return { ch, n:L.length, avg:L.length ? Math.round(L.reduce((a, h) => a + h.p / h.est, 0) / L.length * 100) : null }; });
+  card(`<h2>Lotti passati</h2><p>Chi ha comprato e a quanto, in questo livello.</p>
+    <div class="hist">${per.map(x => `<div class="riv"><i class="dot" style="background:${rgb(x.ch.col)}"></i><div><b style="color:${rgb(x.ch.col)}">${esc(x.ch.name)}</b><small>${x.n ? `${x.n} ${x.n === 1 ? 'pezzo' : 'pezzi'}, in media al ${x.avg}% della stima` : 'non ha ancora comprato'}</small></div></div>`).join('')}</div>
+    <div class="hl">${hist.length ? hist.map(h => `<div class="hr"><i class="ht" style="background-image:url('${h.img}')"></i><div><b>${esc(h.name)}</b><small>${h.who === 'none' ? 'Invenduto' : `${h.who === 'me' ? 'Tu' : esc(h.ch.name)} a ${eur(h.p)} · ${Math.round(h.p / h.est * 100)}% della stima`}</small></div><span class="hc" style="background:${h.col ? rgb(h.col) : 'rgba(255,255,255,.2)'}"></span></div>`).join('') : '<p>Ancora nessun lotto chiuso.</p>'}</div>
+    <button id="hb">Torna al lotto</button>`);
+  $('hb').onclick = () => { closeCard(); phase = back; };
+}
 function own(p, note) {
-  phase = 'won'; prog.cash -= p; night.spent += p; flash = { col:meCol, t:now }; shock = { t:now, col:mix(meCol, [255, 206, 112], .35), k:.6 };
+  phase = 'won'; prog.cash -= p; night.spent += p; record('me', null, p); flash = { col:meCol, t:now }; shock = { t:now, col:mix(meCol, [255, 206, 112], .35), k:.6 };
   setC(note || 'Tuo', [255, 255, 255]); showWho('Tuo', meCol, `l’hai preso tu a ${eur(p)}`); $('pv').style.color = rgb(meCol); hud();
   const fake = rnd() < (OB().type === 'fake' ? .45 : FAKE_P), d = lot.est - p, item = { est:lot.est, paid:p, fake:false };
   if (!fake) { night.got2 = night.got2 || []; night.got2.push(item); if (counts(p)) progress(lot.img);
@@ -327,18 +343,19 @@ function own(p, note) {
 }
 function lose(rv, atPrice, contest, skipped) {
   const p = r10(atPrice == null ? rv.P : atPrice);
-  phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now }; shock = { t:now, col:rv.col, k:1 };
+  phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now }; shock = { t:now, col:rv.col, k:1 }; record('rv', rv.ch, p);
   setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `l’ha preso ${lui(rv.ch)} a ${eur(p)}`); $('pv').style.color = rgb(rv.col);
   $('msg').innerHTML = `${contest ? `Contesa persa: ` : skipped ? 'Hai saltato. ' : ''}<b style="color:${rgb(rv.col)}">${esc(rv.ch.name)}</b> l’ha preso a <b>${eur(p)}</b>, stima ${eur(lot.est)}. ${reveal()}`;
   try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) {}
   done();
 }
-function endMin() { phase = 'end'; flash = { col:[255, 107, 94], t:now }; setC('Invenduto', [255, 107, 94]); $('msg').innerHTML = `Arrivato al minimo: nessuno l’ha preso. ${reveal()}`; done(); }
+function endMin() { record('none', null, lot.floor); phase = 'end'; flash = { col:[255, 107, 94], t:now }; setC('Invenduto', [255, 107, 94]); $('msg').innerHTML = `Arrivato al minimo: nessuno l’ha preso. ${reveal()}`; done(); }
 // se salti, l'asta va avanti senza di te: se qualcuno lo vuole davvero, se lo prende
 // se salti si passa subito al lotto dopo; com'è finito lo dice solo una piccola notifica
 function skip() {
   if (phase !== 'pre' && phase !== 'run') return; const top = rivals.find(r => r.real && r.P >= lot.floor);
   toast(top ? `Lotto saltato · l’ha preso ${esc(top.ch.name)} a ${eur(r10(top.P))}` : 'Lotto saltato · nessuno lo voleva');
+  if (top) record('rv', top.ch, r10(top.P)); else record('none', null, lot.floor);
   phase = 'skip'; calmTo = 1;
   if (isLast()) return night.done ? recap() : fail();
   idx++; newLot(); }
@@ -385,7 +402,7 @@ function recap() {
     <button id="nx">${lastNight ? (lastLevel ? 'Hai finito tutti i livelli: ricomincia' : `Passa al ${esc(LEVELS[prog.level + 1].name)}`) : 'Serata dopo'}</button>`);
   $('nx').onclick = () => { closeCard();
     if (!lastNight) prog.night++;
-    else if (!lastLevel) { prog.level++; prog.night = 0; prog.cash += LEVELS[prog.level].cash; }
+    else if (!lastLevel) { prog.level++; prog.night = 0; prog.cash += LEVELS[prog.level].cash; hist.length = 0; }
     else prog = { level:0, night:0, cash:LEVELS[0].cash };
     nightIntro(); };
 }
@@ -420,7 +437,8 @@ function slideBack() { if (Math.abs(slideX) > .5) slideAnim = { from:slideX, to:
 addEventListener('pointerup', e => { if (sw && !sw.mode && sw.center && (phase === 'pre' || phase === 'run')) { sw = null; tap(); return; }
   if (sw && sw.mode === 'slide') {
     const pre = phase === 'pre', far = Math.abs(slideX) > W * (pre ? .16 : .28) || (Math.abs(sw.vx) > (pre ? .4 : .8) && Math.abs(slideX) > (pre ? 30 : 50));
-    if (far && (phase === 'run' || phase === 'pre')) { const dir = Math.sign(slideX) || 1; slideAnim = { from:slideX, to:dir * W * 1.1, t0:now, dur:200, then:() => { skip(); slideX = -dir * W * .6; slideAnim = { from:slideX, to:0, t0:now, dur:280 }; } }; }
+    if (far && phase === 'pre' && slideX > 0) { slideBack(); histCard(); }
+    else if (far && phase === 'pre') { slideAnim = { from:slideX, to:-W * 1.1, t0:now, dur:200, then:() => { skip(); slideX = W * .6; slideAnim = { from:slideX, to:0, t0:now, dur:280 }; } }; }
     else slideBack(); }
   sw = null; });
 addEventListener('pointercancel', () => { sw = null; slideBack(); });
@@ -486,9 +504,9 @@ function frame(ts) {
   calm += (calmTo - calm) * Math.min(1, dt * 1.8);
   if (slideAnim) { const u = clamp((now - slideAnim.t0) / slideAnim.dur, 0, 1), k = slideAnim.to === 0 ? 1 - Math.pow(1 - u, 3) : u * u; slideX = slideAnim.from + (slideAnim.to - slideAnim.from) * k;
     if (u >= 1) { const th = slideAnim.then; slideAnim = null; if (th) th(); else slideX = 0; } }
-  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { if (w.dataset.k !== 'salta') { w.innerHTML = `${tileSvg([150, 140, 160])}<b>Salta</b><small>lascia per saltare il lotto</small>`; w.dataset.k = 'salta'; w.className = 'on'; }
+  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { const k = slideX < 0 ? 'salta' : 'storico'; if (w.dataset.k !== k) { w.innerHTML = k === 'salta' ? `${tileSvg([150, 140, 160])}<b>Salta</b><small>lascia per saltare il lotto</small>` : `${tileSvg([120, 130, 170])}<b>Lotti passati</b><small>lascia per vedere chi ha comprato</small>`; w.dataset.k = k; w.className = 'on'; }
       w.style.opacity = clamp(Math.abs(slideX) / (W * (phase === 'pre' ? .16 : .28)), 0, 1); }
-    else if (w.dataset.k === 'salta') { w.className = ''; w.style.opacity = ''; w.dataset.k = ''; } }
+    else if (w.dataset.k === 'salta' || w.dataset.k === 'storico') { w.className = ''; w.style.opacity = ''; w.dataset.k = ''; } }
   const t = now / 1000; if (shock && now - shock.t > SHOCK_T * 1000) shock = null;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
