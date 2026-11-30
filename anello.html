@@ -437,6 +437,7 @@ function fail() {
 const mix = (a, b, m) => a.map((v, i) => Math.round(v + (b[i] - v) * m));
 
 /* ---------- tocchi: il centro compra, il dito scaccia ---------- */
+function inEll(x, y, rad) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = rad * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
 function inCenter(x, y) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = (RRING + 34) * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
 let sw = null; const bursts = [], trail = [];
 $('skip').addEventListener('click', skip);
@@ -446,6 +447,13 @@ $('home').addEventListener('click', e => { if (/anello\.html$/.test(location.pat
 let slideX = 0, slideAnim = null;
 cv.addEventListener('pointerdown', e => {
   if (['won', 'lost', 'skip', 'end'].includes(phase)) { e.preventDefault(); tap(); return; }
+  // chi sta caricando si scaccia sempre, anche dietro l'oggetto: compri solo toccando dentro l'anello
+  if (phase === 'run' && !slideAnim && !inEll(e.clientX, e.clientY, RRING - 6)) { const ex = e.clientX, ey = e.clientY, hit = [];
+    for (const r of rivals) { if (r.a < .2 || now < r.hide) continue; let on = false;
+      if (r.charging) { const hs = Math.PI / 4; for (let a = -hs; a <= hs + .001; a += .07) { const s = proj(Math.cos(r.th + a) * (RRING + 30), Math.sin(r.th + a) * (RRING + 30), 0); if (Math.hypot(P.x - ex, P.y - ey) < 32 * s + 14) { on = true; break; } } }
+      if (!on && (r.charging || (false && !inCenter(ex, ey)))) { const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0); on = Math.hypot(P.x - ex, P.y - ey) < 70 * s; }
+      if (on) hit.push(r); }
+    if (hit.length) { e.preventDefault(); hit.forEach(chase); sw = { x:ex, y:ey, t:now, mode:'chase', vx:0, lx:ex, lt:now, center:false }; return; } }
   if ((phase === 'run' || phase === 'pre' || phase === 'view') && !slideAnim) { e.preventDefault(); sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now, center:inCenter(e.clientX, e.clientY) }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
 addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now });
   if (phase !== 'run' && phase !== 'pre' && phase !== 'view') { sw = null; slideBack(); return; }
