@@ -227,7 +227,7 @@ function newLot() {
 }
 function hud() { $('cash').textContent = eur(player.cash); }
 const setC = (t, col) => { const e = $('pc'); e.textContent = t; e.style.color = col ? rgb(col) : ''; };
-function start() { phase = 'run'; tRun = 0; calmTo = 0; setC('Tocca qui per comprare'); $('msg').innerHTML = 'Scaccia chi arriva col dito, ma può arrivarne un altro.'; guard = performance.now() + 200; }
+function start() { phase = 'run'; tRun = 0; calmTo = 0; setC('Tocca qui per comprare'); $('msg').innerHTML = 'Scaccia chi arriva col dito. Trascina di lato per saltare il lotto.'; guard = performance.now() + 200; }
 function showWho(text, col) { const w = $('who'); w.textContent = text; w.style.color = rgb(col); w.style.textShadow = `0 0 18px ${rgb(col, .9)},0 0 46px ${rgb(col, .6)}`; w.className = 'on'; }
 function buy() {
   if (phase !== 'run') return; const p = r10(price);
@@ -267,7 +267,7 @@ function reveal() { const real = rivals.filter(r => r.real), all = rivals.length
   return real.length === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Volevano comprare davvero: ${real.map(r => `<b style="color:${rgb(r.col)}">${esc(r.ch.name)}</b>`).join(', ')}.`; }
 function done() { calmTo = 1; hud(); guard = performance.now() + 250; $('skip').hidden = true;
   if (phase === 'won') try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
-  setTimeout(() => { if (['won', 'lost', 'skip', 'end'].includes(phase)) setC(idx + 1 >= LOTS ? 'Tocca per la classifica' : 'Tocca per il prossimo'); }, 900); }
+  setTimeout(() => { if (['won', 'lost', 'skip', 'end'].includes(phase)) setC(idx + 1 >= LOTS ? 'Tocca per la classifica' : 'Tocca ovunque per il prossimo'); }, 900); }
 function tap() {
   const n = performance.now(); if (n < guard) return;
   if (phase === 'pre') return start();
@@ -293,14 +293,29 @@ const mix = (a, b, m) => a.map((v, i) => Math.round(v + (b[i] - v) * m));
 function inCenter(x, y) { const s = proj(0, 0, 0), ox = P.x, oy = P.y, rx = (RRING + 34) * s, ry = rx * cb; return ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2 <= 1; }
 let sw = null; const bursts = [], trail = [];
 $('skip').addEventListener('click', skip);
-cv.addEventListener('pointerdown', e => { if (inCenter(e.clientX, e.clientY)) { e.preventDefault(); tap(); return; } if (phase === 'run') { sw = { x:e.clientX, y:e.clientY, used:false }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
-addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now }); if (sw.used || phase !== 'run') return;
-  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) < 14) return;
-  let best = null, bd = 1e9;
-  for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
-  sw.used = true; if (best) chase(best); });
-addEventListener('pointerup', () => { sw = null; });
-addEventListener('pointercancel', () => { sw = null; });
+// a lotto finito si tocca ovunque per andare avanti; al centro si compra; col dito si scacciano i rivali; trascinando di lato si salta il lotto
+let slideX = 0, slideAnim = null;
+cv.addEventListener('pointerdown', e => {
+  if (['won', 'lost', 'skip', 'end'].includes(phase)) { e.preventDefault(); tap(); return; }
+  if (inCenter(e.clientX, e.clientY)) { e.preventDefault(); tap(); return; }
+  if ((phase === 'run' || phase === 'pre') && !slideAnim) { sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
+addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now });
+  if (phase !== 'run' && phase !== 'pre') { sw = null; slideBack(); return; }
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.mode) { if (Math.hypot(dx, dy) < 14) return;
+    if (phase === 'run') { let best = null, bd = 1e9;
+      for (const r of rivals) { if (r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0), d = Math.hypot(P.x - sw.x, P.y - sw.y); if (d < 170 * s && d < bd) { bd = d; best = r; } }
+      if (best) { sw.mode = 'chase'; chase(best); return; } }
+    sw.mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'slide' : 'none'; }
+  if (sw.mode === 'chase' && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) { sw.mode = 'slide'; sw.lx = e.clientX; sw.lt = now; } // un trascinamento lungo e di lato è sempre saltare
+  if (sw.mode === 'slide') { const dt = Math.max(1, now - sw.lt); sw.vx = sw.vx * .6 + (e.clientX - sw.lx) / dt * .4; sw.lx = e.clientX; sw.lt = now; slideX = dx; } });
+function slideBack() { if (Math.abs(slideX) > .5) slideAnim = { from:slideX, to:0, t0:now, dur:260 }; }
+addEventListener('pointerup', () => { if (sw && sw.mode === 'slide') {
+    const far = Math.abs(slideX) > W * .28 || (Math.abs(sw.vx) > .8 && Math.abs(slideX) > 50);
+    if (far && (phase === 'run' || phase === 'pre')) { const dir = Math.sign(slideX) || 1; slideAnim = { from:slideX, to:dir * W * 1.1, t0:now, dur:220, then:() => { slideX = 0; skip(); } }; }
+    else slideBack(); }
+  sw = null; });
+addEventListener('pointercancel', () => { sw = null; slideBack(); });
 addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && !document.querySelector('.layer.on')) { e.preventDefault(); tap(); } });
 function chase(r) {
   const { gap, lo, hi } = lineLoHi();
@@ -361,6 +376,10 @@ function frame(ts) {
   }
   if (lot) stepRivals(dt);
   calm += (calmTo - calm) * Math.min(1, dt * 1.8);
+  if (slideAnim) { const u = clamp((now - slideAnim.t0) / slideAnim.dur, 0, 1), k = slideAnim.to === 0 ? 1 - Math.pow(1 - u, 3) : u * u; slideX = slideAnim.from + (slideAnim.to - slideAnim.from) * k;
+    if (u >= 1) { const th = slideAnim.then; slideAnim = null; if (th) th(); else slideX = 0; } }
+  { const w = $('who'); if (Math.abs(slideX) > 8 && (phase === 'run' || phase === 'pre')) { w.textContent = 'Salta'; w.style.color = '#f7efe1'; w.style.textShadow = '0 0 18px rgba(246,196,83,.6)'; w.style.opacity = clamp(Math.abs(slideX) / (W * .28), 0, 1); w.className = 'on'; }
+    else if (w.textContent === 'Salta') { w.className = ''; w.style.opacity = ''; w.textContent = ''; } }
   const t = now / 1000; if (shock && now - shock.t > SHOCK_T * 1000) shock = null;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
@@ -421,6 +440,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function drawCenter(fl) {
+  ctx.save(); ctx.translate(slideX, 0); ctx.globalAlpha = 1 - clamp(Math.abs(slideX) / W, 0, .8);
   ring(RRING + 26, 0, Math.PI * 2); ctx.closePath();
   { const s = proj(0, 0, 0), g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, (RRING + 26) * s); g.addColorStop(0, TH.css[1]); g.addColorStop(1, TH.css[0]); ctx.fillStyle = g; ctx.fill(); }
   const sc = proj(0, 0, 0); ctx.lineCap = 'round';
@@ -440,7 +460,7 @@ function drawCenter(fl) {
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P.x, P.y); ctx.strokeStyle = `rgba(255,${120 + 80 * pul | 0},${100 + 80 * pul | 0},1)`; ctx.lineWidth = (7 + 4 * pul) * sc; ctx.stroke();
     proj(Math.cos(a) * RRING, Math.sin(a) * RRING, 0); const rad = (22 + 14 * pul) * sc; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, rad);
     g.addColorStop(0, `rgba(255,120,100,${.6 + .3 * pul})`); g.addColorStop(1, 'rgba(255,90,74,0)'); ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); ctx.globalCompositeOperation = 'source-over';
-    const la = BASE - .42; proj(Math.cos(la) * (RRING + 52), Math.sin(la) * (RRING + 52), 0); const ml = $('minl'), hw = ml.offsetWidth / 2 + 8; ml.style.left = clamp(P.x, hw, W - hw) + 'px'; ml.style.top = P.y + 'px'; }
+    const la = BASE - .42; proj(Math.cos(la) * (RRING + 52), Math.sin(la) * (RRING + 52), 0); const ml = $('minl'), hw = ml.offsetWidth / 2 + 8; ml.style.left = (clamp(P.x, hw, W - hw) + slideX) + 'px'; ml.style.top = P.y + 'px'; }
   { proj(Math.cos(EST) * (RRING - 14), Math.sin(EST) * (RRING - 14), 0); const ax = P.x, ay = P.y; proj(Math.cos(EST) * (RRING + 14), Math.sin(EST) * (RRING + 14), 0);
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(P.x, P.y); ctx.strokeStyle = 'rgba(10,30,18,.6)'; ctx.lineWidth = 11 * sc; ctx.stroke(); ctx.strokeStyle = '#4fe39a'; ctx.lineWidth = 7 * sc; ctx.stroke(); }
   if (fl && flash) { ring(RRING, 0, Math.PI * 2); ctx.strokeStyle = rgb(flash.col, fl * .9); ctx.lineWidth = (13 + 40 * (1 - fl)) * sc; ctx.stroke(); }
@@ -460,8 +480,8 @@ function drawCenter(fl) {
   for (const r of rivals) { if (r.a < .2 || r.close < .2) continue; const c = (r.close - .2) / .8, [R, G, B] = r.col, hw = .1 + .32 * c, pul = .7 + .3 * Math.sin(now / (260 - 180 * c));
     ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = rgb(r.col, .25 * c * r.a); ctx.lineWidth = (16 + 14 * c) * sc; ctx.stroke();
     ring(RRING + 30, r.th - hw, r.th + hw); ctx.strokeStyle = `rgba(${Math.min(255, R + 60)},${Math.min(255, G + 60)},${Math.min(255, B + 60)},${(.5 + .5 * c) * pul * r.a})`; ctx.lineWidth = (3 + 4 * c) * sc; ctx.stroke(); }
-  ctx.globalCompositeOperation = 'source-over';
-  { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = P.x + 'px'; pv.style.top = (P.y + RRING * s0 * .02) + 'px'; }
+  ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+  { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = (P.x + slideX) + 'px'; pv.style.opacity = 1 - clamp(Math.abs(slideX) / W, 0, .8); pv.style.top = (P.y + RRING * s0 * .02) + 'px'; }
   $('pv').textContent = eur(r10(price));
   { const liveG = phase === 'run' && price < lot.est, v = player.gain + (liveG ? lot.est - r10(price) : 0), tt = $('tot'), txt = sgn(v); if (tt.textContent !== txt) tt.textContent = txt; tt.className = liveG ? 'live' : ''; }
   $('ps').textContent = phase === 'pre' ? 'prezzo di partenza' : price <= lot.est ? `${eur(lot.est - r10(price))} sotto la stima` : `${eur(r10(price) - lot.est)} sopra la stima`;
