@@ -446,7 +446,8 @@ let slideX = 0, slideAnim = null;
 cv.addEventListener('pointerdown', e => {
   if (['won', 'lost', 'skip', 'end'].includes(phase)) { e.preventDefault(); tap(); return; }
   if (phase === 'run' && !slideAnim && !inCenter(e.clientX, e.clientY)) { const hit = rivals.filter(r => { if (!r.charging || r.a < .2) return false;
-      for (let a = -r.span / 2; a <= r.span / 2 + .001; a += .07) { const s = proj(Math.cos(r.th + a) * (RRING + 34), Math.sin(r.th + a) * (RRING + 34), 0); if (Math.hypot(P.x - e.clientX, P.y - e.clientY) < 34 * s + 14) return true; } return false; });
+      for (let a = -r.span / 2; a <= r.span / 2 + .001; a += .07) { const s = proj(Math.cos(r.th + a) * (RRING + 36), Math.sin(r.th + a) * (RRING + 36), 0); if (Math.hypot(P.x - e.clientX, P.y - e.clientY) < 30 * s + 12) return true; } return false; });
+    for (const r of rivals) { if (r.charging || r.a < .3 || now < r.hide) continue; const s = proj(Math.cos(r.th) * r.rho, Math.sin(r.th) * r.rho, 0); if (Math.hypot(P.x - e.clientX, P.y - e.clientY) < 70 * s) hit.push(r); }
     if (hit.length) { e.preventDefault(); hit.forEach(chase); sw = { x:e.clientX, y:e.clientY, t:now, mode:'chase', vx:0, lx:e.clientX, lt:now, center:false }; return; } }
   if ((phase === 'run' || phase === 'pre' || phase === 'view') && !slideAnim) { e.preventDefault(); sw = { x:e.clientX, y:e.clientY, t:now, mode:null, vx:0, lx:e.clientX, lt:now, center:inCenter(e.clientX, e.clientY) }; trail.length = 0; trail.push({ x:e.clientX, y:e.clientY, t:now }); } });
 addEventListener('pointermove', e => { if (!sw) return; trail.push({ x:e.clientX, y:e.clientY, t:now });
@@ -524,17 +525,11 @@ function stepRivals(dt) {
 /* ---------- disegno dell'arena ---------- */
 const LX = 0, LY = -.42, LZ = .9, LN = Math.hypot(LX, LY, LZ);
 let last = 0;
-function band(r, mid, hs, w, col, glow) {
-  const L = hs * r, h = w / 2, rad = Math.min(5, h, L); if (L < .5) return;
-  const pts = [], arcPts = (cx, cy, a0, a1) => { for (let i = 0; i <= 4; i++) { const a = a0 + (a1 - a0) * i / 4; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); } };
-  const n = Math.max(6, Math.ceil(hs * 30));
-  arcPts(L - rad, h - rad, 0, Math.PI / 2);
-  for (let i = 1; i < n; i++) pts.push([L - rad - (2 * (L - rad)) * i / n, h]);
-  arcPts(-L + rad, h - rad, Math.PI / 2, Math.PI); arcPts(-L + rad, -h + rad, Math.PI, Math.PI * 1.5);
-  for (let i = 1; i < n; i++) pts.push([-L + rad + (2 * (L - rad)) * i / n, -h]);
-  arcPts(L - rad, -h + rad, Math.PI * 1.5, Math.PI * 2);
-  ctx.beginPath(); pts.forEach(([u, v], i) => { const a = mid + u / r, rr = r + v; proj(Math.cos(a) * rr, Math.sin(a) * rr, 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); }); ctx.closePath();
-  ctx.fillStyle = col; if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 20; } ctx.fill(); ctx.shadowBlur = 0;
+function band(r, mid, hs, w, col) {
+  if (hs * r < .5) return; const n = Math.max(6, Math.ceil(hs * 30)); ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const a = mid - hs + 2 * hs * i / n; proj(Math.cos(a) * (r + w / 2), Math.sin(a) * (r + w / 2), 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); }
+  for (let i = n; i >= 0; i--) { const a = mid - hs + 2 * hs * i / n; proj(Math.cos(a) * (r - w / 2), Math.sin(a) * (r - w / 2), 0); ctx.lineTo(P.x, P.y); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
 }
 const ring = (r, a0, a1, z) => { ctx.beginPath(); const n = Math.max(8, Math.ceil(Math.abs(a1 - a0) * 26));
   for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; proj(Math.cos(a) * r, Math.sin(a) * r, z || 0); i ? ctx.lineTo(P.x, P.y) : ctx.moveTo(P.x, P.y); } };
@@ -654,10 +649,12 @@ function drawCenter(fl) {
     ctx.fillStyle = gm; ctx.fillRect(ox - rr, oy, rr * 2, rr); ctx.restore(); }
   // segni di pressione dei rivali sul bordo dell'anello
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  const ZR = RRING + 34, ZW = 24;
-  for (const r of rivals) { const sp = r.charging ? r.span : (r.zs || 1); if (r.ba > .01) band(ZR, r.th, sp / 2, ZW, rgb(r.col, .13 * r.ba)); }
-  for (const r of rivals) { if (!r.charging || r.a < .2) continue; const pul = .8 + .2 * Math.sin(now / (130 - 80 * r.charge));
-    band(ZR, r.th, r.span / 2 * r.charge, ZW, rgb(mix(r.col, [255, 255, 255], .18), .7 * pul), rgb(r.col, .9)); }
+  const ZR = RRING + 36, ZW = 30;
+  for (const r of rivals) { const sp = r.charging ? r.span : (r.zs || 1); if (r.ba > .01) band(ZR, r.th, sp / 2, ZW, rgb(r.col, .2 * r.ba)); }
+  for (const r of rivals) { if (!r.charging || r.a < .2) continue; const hs = r.span / 2 * r.charge; band(ZR, r.th, hs + .03, ZW * 2, rgb(r.col, .16)); }
+  ctx.globalCompositeOperation = 'screen';
+  for (const r of rivals) { if (!r.charging || r.a < .2) continue; const pul = .85 + .15 * Math.sin(now / (130 - 80 * r.charge));
+    band(ZR, r.th, r.span / 2 * r.charge, ZW, rgb(r.col, pul)); band(ZR + ZW * .32, r.th, r.span / 2 * r.charge, ZW * .18, rgb(mix(r.col, [255, 255, 255], .6), .55 * pul)); }
   ctx.globalCompositeOperation = 'source-over'; ctx.restore();
   { const s0 = proj(0, 0, 0), pv = $('price'); pv.style.left = (P.x + slideX) + 'px'; pv.style.opacity = 1 - clamp(Math.abs(slideX) / W, 0, .8); pv.style.top = (P.y + RRING * s0 * .02) + 'px'; }
   $('pv').textContent = eur(r10(price));
