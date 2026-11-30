@@ -602,10 +602,7 @@ function frame(ts) {
     const s = proj(b.x, b.y, 30), rad = (40 + 220 * ease(u)) * s, a = 1 - u, g = ctx.createRadialGradient(P.x, P.y, rad * .55, P.x, P.y, rad);
     g.addColorStop(0, rgb(b.col, 0)); g.addColorStop(.7, `rgba(255,255,255,${.75 * a})`); g.addColorStop(.85, rgb(b.col, .6 * a)); g.addColorStop(1, rgb(b.col, 0));
     ctx.fillStyle = g; ctx.fillRect(P.x - rad, P.y - rad, rad * 2, rad * 2); }
-  if (trail.length > 1) { while (trail.length && now - trail[0].t > 280) trail.shift(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let i = 1; i < trail.length; i++) { const a = 1 - (now - trail[i].t) / 280; if (a <= 0) continue;
-      ctx.beginPath(); ctx.moveTo(trail[i - 1].x, trail[i - 1].y); ctx.lineTo(trail[i].x, trail[i].y);
-      ctx.strokeStyle = rgb(meCol, .25 * a); ctx.lineWidth = 26 * a; ctx.stroke(); ctx.strokeStyle = `rgba(255,255,255,${.9 * a})`; ctx.lineWidth = 4 * a; ctx.stroke(); } }
+  // nessun segno del dito
   ctx.globalCompositeOperation = 'source-over';
 
   if (lot) drawCenter(fl);
