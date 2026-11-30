@@ -17,12 +17,12 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
 .top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 18px 28px;display:flex;gap:12px;align-items:flex-start;background:linear-gradient(var(--bg) 52%,transparent);pointer-events:none}
-.top .t{flex:1;padding-top:30px}
+.top .t{flex:1;min-width:0;padding-top:30px}
 .home{position:fixed;left:14px;top:calc(env(safe-area-inset-top) + 10px);z-index:7;font:700 13px Inter,system-ui,sans-serif;color:var(--ink);text-decoration:none;padding:7px 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(246,196,83,.45)}
 .home:focus-visible{outline:2px solid #fff}
-.top small{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em}
-.top b{display:block;font-size:16px;line-height:1.25;font-weight:600}
-.top .est{font-size:14px;color:var(--gold);font-weight:600}
+.top small{display:block;font-size:11px;color:var(--muted);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top b{display:block;font-size:15px;line-height:1.3;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+.top .est{font-size:13px;color:var(--gold);font-weight:600}
 .top .tot{flex:none;text-align:right;font-size:12px;color:var(--muted);line-height:1.3}
 .top .tot b{display:inline;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}.top .tot b.live{color:var(--go)}
 .top .tot .me{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--me);box-shadow:0 0 8px var(--me);margin-right:5px;vertical-align:1px}
@@ -89,7 +89,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .slot.want{border-style:solid;border-color:var(--gold);animation:pulse .9s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 14px var(--gold);transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.slot.want{animation:none}}
-.lw{display:block;font-size:13px;font-weight:700;color:var(--me);text-shadow:0 0 10px var(--me)}
+.lw{font-size:12px;font-weight:700;color:var(--me)}.lw:not(:empty)::before{content:'· ';color:var(--muted)}
 .stars{display:flex;gap:8px}.star{width:30px;height:30px;background:rgba(255,255,255,.14);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
 .star.on{background:linear-gradient(#ffe7a6,#f6c453)}
 @media (min-width:700px){.top,.bot{max-width:520px;margin:0 auto}}
@@ -292,8 +292,8 @@ function newLot() {
   phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null; shock = null; calmTo = 1;
   $('skip').hidden = false; $('who').className = ''; $('pv').style.color = '';
   limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = lot.name; $('lest').textContent = 'Stima ' + eur(lot.est);
-  $('lnum').textContent = `${LV().name} · serata ${prog.night + 1} · lotto ${idx + 1} di ${night.lots.length}`; hud(); drawObj();
-  $('lwant').textContent = wants(lot) ? 'Ti serve per l’obiettivo' : '';
+  $('lnum').textContent = `Lotto ${idx + 1} di ${night.lots.length} · serata ${prog.night + 1} · ${LV().name.toLowerCase()}`; hud(); drawObj();
+  $('lwant').textContent = wants(lot) ? 'ti serve' : '';
   setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 && prog.level === 0 && prog.night === 0 ? 'Il giallo è il prezzo: si mangia fino alla zona rossa, dove l’asta finisce. La tacca verde è la stima. Chi scende verso il centro vuole comprare.'
     : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire. Trascina a sinistra per saltarlo, a destra per rivedere il lotto passato.`;
