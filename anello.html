@@ -458,7 +458,9 @@ function skip() {
   idx++; newLot(); }
 let toastT = 0;
 function toast(html) { const t = $('toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
-function reveal() { const real = rivals.filter(r => r.real), all = rivals.length;
+// a fine lotto non si svela più chi bluffava: resta il mistero
+function reveal() { return ''; }
+function revealOld() { const real = rivals.filter(r => r.real), all = rivals.length;
   return real.length === 0 ? `Di ${all} che si avvicinavano, nessuno voleva comprare davvero.` : `Volevano comprare davvero: ${real.map(r => `<b style="color:${rgb(r.col)}">${esc(r.ch.name)}</b>`).join(', ')}.`; }
 const isLast = () => idx + 1 >= night.lots.length;
 function done() { calmTo = 1; hud(); guard = performance.now() + 250; $('skip').hidden = true;
