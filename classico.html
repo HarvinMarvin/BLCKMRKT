@@ -5479,12 +5479,12 @@ function lvPanel() {
   if (b < 4) {
     const g = gateFor(b), dOk = G.bd >= g.del, vOk = G.bv >= g.val, half = g.del < CFG.lv.gateDel[b];
     const need = [dOk ? '' : `${g.del - G.bd} ${g.del - G.bd === 1 ? 'consegna' : 'consegne'}`, vOk ? '' : `${eur(g.val - G.bv)} di valore consegnato`].filter(Boolean).join(' e ');
-    line = `<p class="${atGate() ? '' : 'note'}" style="margin:8px 0 0">${atGate() ? `<b>Sei in cima ai ${plur(b)}.</b> Per passare ai ${plur(b + 1)} ti mancano ${need}.` : `Per passare ai ${plur(b + 1)} (livello ${(b + 1) * 20}) servono anche ${g.del} consegne e ${eur(g.val)} di valore in questa categoria${half ? ' (metà: la conosci già)' : ''}.`}
-      <span style="display:block;margin-top:4px"><span class="${dOk ? 'c-go' : ''}">Consegne ${G.bd} di ${g.del}${dOk ? ' ✓' : ''}</span> · <span class="${vOk ? 'c-go' : ''}">Valore ${eur(G.bv)} di ${eur(g.val)}${vOk ? ' ✓' : ''}</span></span></p>`;
+    line = `<p class="${atGate() ? '' : 'note'}" style="margin:8px 0 0">${atGate() ? `<b>Sei in cima ai ${plur(b)}.</b> Per passare ai ${plur(b + 1)} ti mancano ${need}.` : (dOk && vOk ? `Per passare ai ${plur(b + 1)} (livello ${(b + 1) * 20}) consegne e valore ci sono già: ora ti basta continuare a consegnare fino al livello ${hi}.` : `Per passare ai ${plur(b + 1)} (livello ${(b + 1) * 20}), oltre ad arrivare al ${hi}, in questa fascia servono ${g.del} consegne e ${eur(g.val)} di valore consegnato${half ? ' (metà: la conosci già)' : ''}.`)}
+      <span style="display:block;margin-top:4px"><span class="${dOk ? 'c-go' : ''}">${dOk ? `Consegne ${G.bd}, ne bastavano ${g.del}` : `Consegne ${G.bd} di ${g.del}`}</span> · <span class="${vOk ? 'c-go' : ''}">${vOk ? `Valore ${eur(G.bv)}, ne bastavano ${eur(g.val)}` : `Valore ${eur(G.bv)} di ${eur(g.val)}`}</span></span></p>`;
   }
   return `<div class="card lvpanel" style="${lvStyle()}">
     <div class="lvhead">${lvBadge(G.lvl, 'big')}<div><div class="eyebrow">Il tuo livello</div><b class="lvname">${esc(rankName())}</b>
-      <div class="note">${G.lvl >= 99 ? 'Livello massimo' : `Prossimo livello al ${Math.round(frac * 100)}% · più vale l’incarico, più sali`}</div></div></div>
+      <div class="note">${G.lvl >= 99 ? 'Livello massimo' : `Verso il livello ${G.lvl + 1}: ${Math.round(frac * 100)}% · più vale l’incarico, più sali`}</div></div></div>
     <div class="lvbar"><i style="width:${fill}%"></i>${rec != null ? `<s style="left:${rec}%" title="Il tuo record"></s>` : ''}<span>${pad2(lo)}</span><span>${pad2(hi)}</span></div>
     ${boosted() ? `<p style="margin:8px 0 0"><b class="lvx">Esperienza ×2</b> fino al livello ${G.best}, il tuo record: ogni consegna ti fa salire il doppio.</p>` : ''}
     ${line}
