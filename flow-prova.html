@@ -94,6 +94,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pgg{position:fixed;z-index:9999;pointer-events:none;border-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.6);transform:scale(1.06);background-size:300% 300%}
 .vt{display:flex;flex-direction:column;gap:8px}.vt small{color:var(--muted);font-size:12px}
 .vtg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vtg i{aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.05) center/80% no-repeat;border:1px solid rgba(255,179,209,.3)}
+.bach{position:relative;padding:16px 14px 12px;border-radius:14px;background:radial-gradient(circle at 50% 30%,#3a1630,#170713 75%);border:5px solid #c9a24a;box-shadow:0 0 0 2px #5a4215,0 0 0 7px #e9cc7a,0 0 0 9px #5a4215,inset 0 0 0 2px #5a4215,inset 0 0 30px rgba(0,0,0,.6),0 16px 34px rgba(0,0,0,.6);margin:10px 9px}
+.bachg{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.bc{aspect-ratio:1;display:block;padding:8px;border:0;border-bottom:3px solid rgba(201,162,74,.55);background:linear-gradient(transparent 80%,rgba(0,0,0,.25));border-radius:0;min-height:0;box-shadow:none}
+.bc i{display:block;width:100%;height:100%;background:center/contain no-repeat;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))}
+button.bc{cursor:pointer}button.bc:active i{transform:scale(.95)}
+.plaq{margin:12px auto 0;width:max-content;padding:5px 14px;border-radius:6px;background:linear-gradient(#f1d98f,#b8913a);color:#2a1a05;font:600 12px Inter,system-ui,sans-serif;letter-spacing:.04em;box-shadow:0 2px 6px rgba(0,0,0,.5)}.plaq b{font-weight:800}
 .dream{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:18px;background:radial-gradient(circle at 50% 35%,rgba(255,179,209,.18),rgba(255,179,209,.03) 70%);border:1.5px solid rgba(255,179,209,.45);box-shadow:0 0 26px rgba(255,179,209,.18)}
 .dream i{width:min(54vw,200px);aspect-ratio:1;background:center/contain no-repeat;filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}.dream b{font-size:16px;text-align:center}.dream small{color:#ffb3d1;font-weight:700}
 .dream.mini{flex-direction:row;padding:8px 12px;gap:12px}.dream.mini i{width:54px}.dream.mini b{font-size:13px;text-align:left}
@@ -152,7 +158,7 @@ const CAT = [["Orologio quadrato in acciaio, quadrante crema, solo orologio", 23
 /* ---------- regole, semplici ----------
    Ogni serata ha un obiettivo e un premio. In sala passano 9 lotti, i pezzi dell'obiettivo ci sono sempre.
    I soldi che avanzano passano alla serata dopo. A fine serata i pezzi si rivendono da soli. Tre serate fanno un livello. */
-const NLOTS = 10, DUR = 10, CHARGE_T = [2.8, 2.4, 2]/*secondi di carica per livello*/, DIRECT_P = .15, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
+const NLOTS = 10, DUR = 10, CHARGE_T = [2.3, 2, 1.7]/*secondi di carica per livello*/, DIRECT_P = .15, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
 // obiettivi di cuore: non dicono la categoria, devi guardare le icone (indovinelli e temi)
 const RX = (r, cats) => x => r.test(x.name) || (cats || []).includes(x.cat);
 const HEART = {
@@ -276,10 +282,41 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 let pal = null, palI = -1, meI = -1, meCol = [94, 232, 255], chars = [], prog = null, night = null;
 const SAVE = 'blck-anello-v1', VSAVE = 'blck-flow-vetrina';
 const vetrina = () => { try { return JSON.parse(localStorage.getItem(VSAVE) || '[]'); } catch (e) { return []; } };
-const vAdd = it => { try { const v = vetrina(); v.push({ k:it.key || it.img, n:it.name, e:it.est }); localStorage.setItem(VSAVE, JSON.stringify(v)); } catch (e) {} };
+const vAdd = it => { try { const v = vetrina(); v.push({ k:it.key || it.img, n:it.name, e:it.est, c:it.cat, paid:it.paid, lvl:it.lvl }); localStorage.setItem(VSAVE, JSON.stringify(v)); } catch (e) {} };
 const imgOf = k => IMGS[k] || 'img/' + k + '.webp';
-function vetrinaHtml() { const v = vetrina(); if (!v.length) return ''; const tot = v.reduce((a, x) => a + (x.e || 0), 0);
-  return `<div class="vt"><small>La tua bacheca · ${v.length} ${v.length === 1 ? 'pezzo da sogno' : 'pezzi da sogno'}${tot ? ` · valore <b style="color:#ffb3d1">${eur(tot)}</b>` : ''}</small><div class="vtg">${v.slice(-12).reverse().map(x => `<i title="${esc(x.n)}" style="background-image:url('${imgOf(x.k)}')"></i>`).join('')}</div></div>`; }
+const CATNAME = { orologi:'orologi', borse:'borse', animali:'animali', gioielli:'gioielli', arte:'arte', antichita:'antichità', memorabilia:'cimeli', penne:'penne', curiosita:'curiosità', carte:'carte', tcg:'carte da gioco', armi:'armi', moda:'moda', stranezze:'stranezze', vini:'vini', tech:'tech', monete:'monete' };
+const STORY = [
+  [/carillon/i, 'L’ha costruito un orologiaio che non sapeva leggere la musica. Suona una melodia che nessuno ha mai trascritto: chi prova a fischiettarla il giorno dopo l’ha già dimenticata.'],
+  [/isola che non/i, 'Disegnata a mano da un cartografo che giurava di esserci sbarcato. Nessuna nave l’ha più ritrovata, ma la mappa è precisa fino all’ultimo scoglio.'],
+  [/fuoco greco/i, 'Un’ampolla sigillata da secoli. Dentro si muove qualcosa che non è acqua. Nessuno ha avuto il coraggio di aprirla.'],
+  [/casco di un pilota/i, 'Apparteneva a un aviatore partito all’alba e mai tornato. Il casco invece è tornato, anni dopo, portato a riva dalla corrente.'],
+  [/meteorite/i, 'Un frammento caduto in un campo di grano. Appoggiato su un tavolo, ogni tanto vibra da solo, come se rispondesse a qualcosa lassù.'],
+  [/messaggio/i, 'Trovata su una spiaggia dopo una mareggiata. Il messaggio dentro è in una lingua che nessuno è riuscito a riconoscere.'],
+  [/pallone in cuoio/i, 'Il pallone di una finale vinta quando il calcio si giocava con le scarpe di cuoio. Ha ancora le cuciture tirate dai colpi di testa.'],
+  [/locandina/i, 'Una locandina d’epoca, piegata in quattro e dimenticata in un cassetto di un vecchio cinema di provincia.'],
+  [/ciak/i, 'Il ciak di un western girato in fretta, con pochi soldi e tanta polvere. C’è ancora il gesso dell’ultima scena.'],
+  [/guantoni/i, 'Guantoni firmati da un campione che volava come una farfalla. La firma è sbiadita dove batteva il pugno.'],
+  [/nastro master/i, 'L’originale di un disco che fece infuriare mezza Inghilterra. Le copie sono milioni, il master è uno solo.'],
+  [/bacchetta/i, 'La bacchetta di un grande direttore d’orchestra, consumata nel punto dove la teneva. Si dice che la usasse anche per dirigere il traffico.'],
+  [/pellicola/i, 'Una bobina girata durante una campagna presidenziale. Nessuno l’ha mai proiettata in pubblico.'],
+  [/occhialini/i, 'Gli occhialini di un poeta aviatore che sorvolò una capitale nemica lanciando volantini invece di bombe.'],
+  [/giubbotto/i, 'Il giubbotto di un rocker che cantava di strade e operai. Ha ancora il sudore di tre ore di concerto.'] ];
+const CATSTORY = { animali:'Arriva da un allevatore che non vuole comparire. Chi lo prende in braccio non lo rimette più giù.', antichita:'Riemerso da uno scavo di cui nessuno parla volentieri. Ha attraversato secoli per finire in questa sala.',
+  arte:'Un’opera passata di mano in mano senza fare rumore. Chi la vende non dice da dove viene, chi la compra non lo chiede.', curiosita:'Un oggetto che nelle case nobili non mancava mai. Questo ha visto più feste di chiunque altro in sala.',
+  orologi:'Un orologio con una vita intera addosso: ogni segno d’uso è un appuntamento di qualcun altro.', gioielli:'Un gioiello uscito da una cassaforte di famiglia. Le liti per l’eredità sono finite qui.',
+  borse:'Una borsa che ha fatto anticamera in mezzo mondo. Dentro c’era ancora un biglietto del teatro.' };
+const storyOf = x => (STORY.find(([r]) => r.test(x.n)) || [0, CATSTORY[x.c] || 'Un pezzo raro, arrivato in sala una volta sola. Chi lo ha visto non lo ha dimenticato.'])[1];
+function vetrinaHtml() { const v = vetrina(); if (!v.length) return '';
+  return `<button class="skip" id="bachb">La tua bacheca · ${v.length} ${v.length === 1 ? 'pezzo' : 'pezzi'}</button>`; }
+function bachecaScreen(sel) { const c = $('setupc'), v = vetrina(), tot = v.reduce((a, x) => a + (x.e || 0), 0), n = Math.max(9, Math.ceil(v.length / 3) * 3);
+  if (sel != null) { const x = v[sel];
+    c.innerHTML = `<span class="eyeb h">Pezzo da sogno</span><div class="dream"><i style="background-image:url('${imgOf(x.k)}')"></i></div><h2 style="font-size:24px">${esc(x.n)}</h2>
+      <div class="rank"><span></span><div>Stima</div><span class="v" style="color:var(--go)">${eur(x.e || 0)}</span>${x.paid ? `<span></span><div>L’hai pagato</div><span class="v">${eur(x.paid)}</span>` : ''}${x.lvl ? `<span></span><div>Preso al</div><span class="v">${esc(x.lvl)}</span>` : ''}${x.c ? `<span></span><div>Categoria</div><span class="v">${esc(CATNAME[x.c] || x.c)}</span>` : ''}</div>
+      <p>${esc(storyOf(x))}</p><button id="bk">Torna alla bacheca</button>`;
+    $('bk').onclick = () => bachecaScreen(); return; }
+  c.innerHTML = `<h2>La tua bacheca</h2><div class="bach"><div class="bachg">${Array.from({ length:n }, (_, i) => v[i] ? `<button class="bc" data-b="${i}" aria-label="${esc(v[i].n)}"><i style="background-image:url('${imgOf(v[i].k)}')"></i></button>` : '<span class="bc"></span>').join('')}</div>
+    <div class="plaq">Valore totale <b>${eur(tot)}</b></div></div><p style="font-size:13px;color:var(--muted)">Tocca un pezzo per vedere cos’è e la sua storia.</p><button id="bk">Indietro</button>`;
+  c.querySelectorAll('[data-b]').forEach(b => b.onclick = () => bachecaScreen(+b.dataset.b)); $('bk').onclick = () => setupScreen(1); }
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } };
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v:2, ...prog })); } catch (e) {} };
 // colori fissi: tu sei sempre bianco, i rivali sono ciano, fucsia, lime e arancio; cambia solo la tavolozza dell'arena, a ogni serata
@@ -295,7 +332,7 @@ function setupScreen(step) {
     c.innerHTML = `<h2>BLCK MRKT - FLOW</h2>` + (sv && sv.v === 2 ? `<button id="cont">Continua: ${esc(LEVELS[sv.level].name)} · obiettivo ${sv.night + 1} di 2</button>` : '') + `<button${sv && sv.v === 2 ? ' class="skip"' : ''} id="newg">${sv && sv.v === 2 ? 'Nuova partita' : 'Inizia'}</button>`;
     if (sv && sv.v === 2) $('cont').onclick = () => { prog = { ...newProg(), ...sv }; $('setup').classList.remove('on'); nightIntro(); };
     $('newg').onclick = () => setupScreen(3);
-    c.insertAdjacentHTML('beforeend', vetrinaHtml());
+    c.insertAdjacentHTML('beforeend', vetrinaHtml()); if ($('bachb')) $('bachb').onclick = () => bachecaScreen();
   } else {
     c.innerHTML = `<h2>I rivali del livello 1</h2>` + rivList() +
       `<p>Tu sei il bianco. Ogni manche ha 10 lotti e un obiettivo da chiudere lì dentro: se non ci riesci, la rigiochi. Ogni livello ha due obiettivi, uno tecnico e uno di cuore, dove devi guardare bene i pezzi, e un pezzo da sogno da portare nella tua bacheca. Ogni 3 livelli cambiano i rivali.</p><button id="go1">Inizia</button>`;
@@ -329,7 +366,9 @@ function prepNight() {
   const D = prog.dream && !prog.dreamDone && prog.night === prog.dreamAt ? CAT.find(x => x.name === prog.dream.name) : null;
   const rest = shuffle(pool.filter(x => !want.includes(x) && x !== D && (!nf || !nf(x)))).slice(0, NLOTS - want.length - (D ? 1 : 0));
   // ogni rivale ha il suo budget della manche, come te: se compra alto, dopo ne ha meno
-  chars.forEach(ch => ch.cash = r10(Math.max(prog.cash, L.hi * .8) * (.7 + rnd() * .55)));
+  chars.forEach(ch => ch.cash = r10(Math.max(prog.cash, L.hi * .8) * (.9 + rnd() * .5)));
+  // ogni rivale ha una passione per la manche: a volte coincide con il tuo obiettivo
+  { const cats = [...new Set(pool.map(x => x.cat))]; chars.forEach(ch => ch.passion = o.cat && rnd() < .3 ? o.cat : cats[Math.floor(rnd() * cats.length)]); }
   const lots = shuffle([...want, ...rest]); if (D) lots.splice(2 + Math.floor(rnd() * (lots.length - 3)), 0, D);
   night = { obj:o, lots, count:0, got:[], spent:0, cash0:prog.cash, done:false, asked:false, setGot:[], fav:D, favGot:null, dreamLost:null };
 }
@@ -338,7 +377,7 @@ function nightIntro() {
   const heart = o.type === 'heart' || o.type === 'set';
   card(`<small style="color:var(--muted)">${esc(L.name)} · obiettivo ${prog.night + 1} di ${L.nights.length} · manche ${prog.manche}</small><span class="eyeb${heart ? ' h' : ''}">${heart ? 'Obiettivo di cuore' : 'Obiettivo tecnico'}</span><h2>${esc(o.text)}</h2>
     ${prog.cnt ? `<p style="color:var(--go);font-weight:700">Ne hai già ${prog.cnt} di ${o.n}: l’obiettivo è ancora aperto.</p>` : ''}<p>Premio <b style="color:var(--gold)">${eur(o.prize)}</b>. Hai in cassa <b>${eur(prog.cash)}</b>. In questa manche passano ${NLOTS} lotti.</p>
-    <p>${esc(o.hint)}</p><p style="font-size:13px;color:var(--muted)">Anche i rivali hanno un budget: chi compra alto, dopo ne ha meno. In questa manche: ${chars.map(ch => `<b style="color:${rgb(ch.col)}">${esc(ch.name)}</b> ${eur(ch.cash)}`).join(', ')}.</p>${L.first && L.tier > 0 && prog.night === 0 && prog.manche === 1 ? `<p><b>Nuovi rivali da questo livello:</b></p>${rivList()}` : ''}
+    <p>${esc(o.hint)}</p><p style="font-size:13px;color:var(--muted)">Ogni rivale ha un budget e una passione: sulla sua passione è molto più deciso, e chi compra alto dopo ne ha meno. In questa manche: ${chars.map(ch => `<b style="color:${rgb(ch.col)}">${esc(ch.name)}</b> ${eur(ch.cash)}, ${ch.f ? 'vuole' : 'vuole'} ${esc(CATNAME[ch.passion] || ch.passion)}`).join(' · ')}.</p>${L.first && L.tier > 0 && prog.night === 0 && prog.manche === 1 ? `<p><b>Nuovi rivali da questo livello:</b></p>${rivList()}` : ''}
     ${dreamBox()}
     <button id="gon">Entra in sala</button>`);
   $('gon').onclick = () => { closeCard(); newNight(); };
@@ -374,8 +413,10 @@ function newLot() {
   const it = night.lots[idx]; lot = { ...it, key:it.img, img:IMGS[it.img] || 'img/' + it.img + '.webp', start:r10(it.est * 1.5), floor:r10(it.est * .45) };
   const { gap, lo, hi } = lineLoHi(), keen = needs(lot) || OB().type === 'contest' || isFav(lot);
   const slots = shuffle([Math.PI / 2 - .55, Math.PI / 2, Math.PI / 2 + .55, -Math.PI / 2 - .55, -Math.PI / 2, -Math.PI / 2 + .55, .3, Math.PI - .3]);
-  const who = shuffle(chars.slice()).slice(0, (keen ? 3 : 2) + Math.floor(rnd() * 2));
-  rivals = who.map((ch, i) => mkRival(ch, gap, lo, hi, slots[i] + (rnd() - .5) * .25, keen)).sort((p, q) => q.P - p.P);
+  const fans = chars.filter(ch => ch.passion === lot.cat), who = [...fans, ...shuffle(chars.filter(ch => !fans.includes(ch)))].slice(0, Math.max(fans.length, (keen ? 3 : 2) + Math.floor(rnd() * 2)));
+  rivals = who.map((ch, i) => mkRival(ch, gap, lo, hi, slots[i] + (rnd() - .5) * .25, keen || ch.passion === lot.cat)).sort((p, q) => q.P - p.P);
+  // a volte arrivano in due insieme, da lati opposti
+  { const rl = rivals.filter(r => r.real && !r.direct); if (rl.length >= 2 && rnd() < .3) { const [a, b] = rl; b.P = Math.min(a.P * (.97 + rnd() * .03), b.ch.cash ?? Infinity); b.th = a.th + Math.PI; } }
   phase = 'pre'; price = lot.start; tRun = 0; flash = null; wonBy = null; shock = null; calmTo = 1;
   $('skip').hidden = false; $('who').className = ''; $('pv').style.color = '';
   limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = short(lot.name); $('lest').textContent = 'Stima ' + eur(lot.est);
@@ -439,7 +480,7 @@ function own(p, note) {
   phase = 'won'; prog.cash -= p; night.spent += p; record('me', null, p); flash = { col:meCol, t:now }; shock = { t:now, col:mix(meCol, [255, 206, 112], .35), k:.6 };
   setC(note || 'Tuo', [255, 255, 255]); showWho('Tuo', meCol, `l’hai preso tu a ${eur(p)}`); $('pv').style.color = rgb(meCol); hud();
   const fake = rnd() < (OB().type === 'fake' ? .45 : FAKE_P), d = lot.est - p, item = { est:lot.est, paid:p, fake:false };
-  const favWin = isFakeAlso => { const b = r10(lot.est * (isFakeAlso ? FAKE_VAL : 1.5)); prog.cash += b; night.favGot = { name:lot.name, bonus:b, paid:p }; vAdd(lot); hud(); shock = { t:now, col:[255, 179, 209], k:1 };
+  const favWin = isFakeAlso => { const b = r10(lot.est * (isFakeAlso ? FAKE_VAL : 1.5)); prog.cash += b; night.favGot = { name:lot.name, bonus:b, paid:p }; vAdd({ ...lot, paid:p, lvl:LV().name }); hud(); shock = { t:now, col:[255, 179, 209], k:1 };
     setTimeout(() => toast(`<b style="color:#ffb3d1">Pezzo da sogno</b> · nella tua bacheca, +${eur(b)}`), 900); };
   if (!fake) { if (isFav(lot)) favWin(false); else { night.got2 = night.got2 || []; night.got2.push(item); } if (counts(p)) progress(lot.img);
     $('msg').innerHTML = `Pagato <b>${eur(p)}</b>, stima ${eur(lot.est)}: <span class="${d >= 0 ? 'go' : 'risk'}">${sgn(d)}</span>. ${reveal()}`; return done(); }
@@ -639,7 +680,7 @@ function frame(ts) {
   now = ts; const dt = Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
   if (lot && phase === 'run') {
     tRun += dt; price = lot.start - (lot.start - lot.floor) * clamp(tRun / DUR, 0, 1);
-    for (const r of rivals) { if (!r.real || r.charging || price > r.P || now < r.hide || (!r.direct && r.close < .85)) continue; // deve prima tornare all'anello
+    for (const r of rivals) { if (!r.real || r.charging || price > r.P || now < r.hide || (!r.direct && r.close < .72)) continue; // deve prima tornare all'anello
       if (r.direct) { price = r.P; lose(r, null, false, false, true); break; }
       r.charging = true; r.charge = 0; r.span = r.zs || 1; }
     if (phase === 'run') for (const r of rivals) { if (!r.charging) continue; r.charge += dt / CHARGE_T[LV().tier];
