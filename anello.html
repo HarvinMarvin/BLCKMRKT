@@ -93,7 +93,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pgt.lift{opacity:.25}.pgt.over{box-shadow:inset 0 0 0 3px var(--gold)}.pgt.sel{box-shadow:inset 0 0 0 3px var(--me);filter:brightness(1.15)}
 .pgg{position:fixed;z-index:9999;pointer-events:none;border-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.6);transform:scale(1.06);background-size:300% 300%}
 .vt{display:flex;flex-direction:column;gap:8px}.vt small{color:var(--muted);font-size:12px}
-.vtg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.vtg i{aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.05) center/80% no-repeat;border:1px solid rgba(255,179,209,.3)}
+.vtg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vtg i{aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.05) center/80% no-repeat;border:1px solid rgba(255,179,209,.3)}
+.dream{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:18px;background:radial-gradient(circle at 50% 35%,rgba(255,179,209,.18),rgba(255,179,209,.03) 70%);border:1.5px solid rgba(255,179,209,.45);box-shadow:0 0 26px rgba(255,179,209,.18)}
+.dream i{width:min(54vw,200px);aspect-ratio:1;background:center/contain no-repeat;filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}.dream b{font-size:16px;text-align:center}.dream small{color:#ffb3d1;font-weight:700}
+.dream.mini{flex-direction:row;padding:8px 12px;gap:12px}.dream.mini i{width:54px}.dream.mini b{font-size:13px;text-align:left}
 .cf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .cf button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border-radius:14px;background:rgba(255,255,255,.04);border:1.5px solid rgba(255,179,209,.25);color:var(--ink);font:600 12px Inter,system-ui,sans-serif;line-height:1.2;min-height:0}
 .cf button i{width:100%;aspect-ratio:1;background:center/85% no-repeat}
@@ -149,7 +152,7 @@ const CAT = [["Orologio quadrato in acciaio, quadrante crema, solo orologio", 23
 /* ---------- regole, semplici ----------
    Ogni serata ha un obiettivo e un premio. In sala passano 9 lotti, i pezzi dell'obiettivo ci sono sempre.
    I soldi che avanzano passano alla serata dopo. A fine serata i pezzi si rivendono da soli. Tre serate fanno un livello. */
-const NLOTS = 6, DUR = 10, CHARGE_T = [2.8, 2.4, 2]/*secondi di carica per livello*/, DIRECT_P = .15, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
+const NLOTS = 10, DUR = 10, CHARGE_T = [2.8, 2.4, 2]/*secondi di carica per livello*/, DIRECT_P = .15, FAKE_P = .15, FAKE_VAL = .15, RESALE = .9;
 // obiettivi di cuore: non dicono la categoria, devi guardare le icone (indovinelli e temi)
 const RX = (r, cats) => x => r.test(x.name) || (cats || []).includes(x.cat);
 const HEART = {
@@ -187,7 +190,7 @@ const TIERS = [
 ];
 // 9 livelli brevi: ognuno ha un obiettivo tecnico e uno di cuore; ogni 3 livelli cambiano rivali e prezzi
 const LEVELS = TIERS.flatMap((T, t) => [0, 1, 2].map(k => ({ name:`Livello ${t * 3 + k + 1}`, tier:t, first:k === 0, lo:T.lo, hi:T.hi, cash:k === 0 ? T.cash : 0, nights:[T.nights[k * 2], T.nights[k * 2 + 1]] })));
-const newProg = () => ({ level:0, night:0, cash:LEVELS[0].cash, cnt:0, got:[], setGot:[], manche:1 });
+const newProg = () => ({ level:0, night:0, cash:LEVELS[0].cash, cnt:0, got:[], setGot:[], manche:1, dream:null, dreamAt:0, dreamDone:false });
 const PALETTES = [
   { name:'Neon', theme:{ hue:242, spread:-42, sat:58, bg:['#1a1240', '#0c0822', '#04030c'], css:['#07051a', '#161038'], mul:'rgba(70,60,150,1)' },
     cols:[['Ciano', [0, 229, 255]], ['Fucsia', [255, 40, 170]], ['Lime', [160, 255, 40]], ['Arancio', [255, 130, 20]], ['Bianco', [255, 255, 255]]] },
@@ -273,10 +276,10 @@ function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100;
 let pal = null, palI = -1, meI = -1, meCol = [94, 232, 255], chars = [], prog = null, night = null;
 const SAVE = 'blck-anello-v1', VSAVE = 'blck-flow-vetrina';
 const vetrina = () => { try { return JSON.parse(localStorage.getItem(VSAVE) || '[]'); } catch (e) { return []; } };
-const vAdd = it => { try { const v = vetrina(); v.push({ k:it.key || it.img, n:it.name }); localStorage.setItem(VSAVE, JSON.stringify(v)); } catch (e) {} };
+const vAdd = it => { try { const v = vetrina(); v.push({ k:it.key || it.img, n:it.name, e:it.est }); localStorage.setItem(VSAVE, JSON.stringify(v)); } catch (e) {} };
 const imgOf = k => IMGS[k] || 'img/' + k + '.webp';
-function vetrinaHtml() { const v = vetrina(); if (!v.length) return '';
-  return `<div class="vt"><small>La tua vetrina · ${v.length} ${v.length === 1 ? 'pezzo' : 'pezzi'}</small><div class="vtg">${v.slice(-12).reverse().map(x => `<i title="${esc(x.n)}" style="background-image:url('${imgOf(x.k)}')"></i>`).join('')}</div></div>`; }
+function vetrinaHtml() { const v = vetrina(); if (!v.length) return ''; const tot = v.reduce((a, x) => a + (x.e || 0), 0);
+  return `<div class="vt"><small>La tua bacheca · ${v.length} ${v.length === 1 ? 'pezzo da sogno' : 'pezzi da sogno'}${tot ? ` · valore <b style="color:#ffb3d1">${eur(tot)}</b>` : ''}</small><div class="vtg">${v.slice(-12).reverse().map(x => `<i title="${esc(x.n)}" style="background-image:url('${imgOf(x.k)}')"></i>`).join('')}</div></div>`; }
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } };
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ v:2, ...prog })); } catch (e) {} };
 // colori fissi: tu sei sempre bianco, i rivali sono ciano, fucsia, lime e arancio; cambia solo la tavolozza dell'arena, a ogni serata
@@ -295,7 +298,7 @@ function setupScreen(step) {
     c.insertAdjacentHTML('beforeend', vetrinaHtml());
   } else {
     c.innerHTML = `<h2>I rivali del livello 1</h2>` + rivList() +
-      `<p>Tu sei il bianco. Si gioca a manche brevi da 6 lotti. Ogni livello ha due obiettivi, uno tecnico e uno di cuore, dove devi guardare bene i pezzi: restano aperti manche dopo manche finché non li chiudi. Ogni 3 livelli cambiano i rivali. E a ogni manche puoi scegliere un colpo di fulmine per la tua vetrina.</p><button id="go1">Inizia</button>`;
+      `<p>Tu sei il bianco. Ogni manche ha 10 lotti e un obiettivo da chiudere lì dentro: se non ci riesci, la rigiochi. Ogni livello ha due obiettivi, uno tecnico e uno di cuore, dove devi guardare bene i pezzi, e un pezzo da sogno da portare nella tua bacheca. Ogni 3 livelli cambiano i rivali.</p><button id="go1">Inizia</button>`;
     $('go1').onclick = () => { prog = newProg(); $('setup').classList.remove('on'); nightIntro(); };
   }
 }
@@ -308,35 +311,42 @@ function card(html) { $('finec').innerHTML = html; $('fine').classList.add('on')
 function closeCard() { $('fine').classList.remove('on'); }
 function need(o) { if (o.type === 'cat' || o.type === 'catUnder') return x => x.cat === o.cat; if (o.type === 'heart') return HEART[o.tag];
   if (o.type === 'set') return x => o.groups.some(g => HEART[g[0]](x)); return null; }
+const WOW = ['stranezze', 'curiosita', 'memorabilia', 'animali', 'arte', 'antichita'];
+function pickDream() { const L = LV(), had = new Set(vetrina().map(x => x.n)), cap = Math.max(prog.cash, L.hi) * 1.15;
+  const c = CAT.filter(x => x.est >= L.hi * .6 && x.est <= cap && !had.has(x.name)).sort((a, b) => (WOW.includes(b.cat) - WOW.includes(a.cat)) || b.est - a.est);
+  const x = shuffle(c.slice(0, 8))[0] || CAT[0]; prog.dream = { name:x.name, est:x.est }; prog.dreamAt = Math.floor(rnd() * 2); prog.dreamDone = false; }
+// pezzi dell'obiettivo con prezzi diversi: un paio cari, il resto più alla portata
+function spread(arr, k) { const s = arr.slice().sort((a, b) => a.est - b.est), hiP = s.slice(Math.floor(s.length * .6)), loP = s.slice(0, Math.ceil(s.length * .55)), nh = k >= 4 ? 2 : 1;
+  const out = [...shuffle(hiP).slice(0, nh)]; for (const x of shuffle(loP)) { if (out.length >= k) break; if (!out.includes(x)) out.push(x); }
+  for (const x of shuffle(s)) { if (out.length >= k) break; if (!out.includes(x)) out.push(x); } return out; }
 function prepNight() {
-  const L = LV(), o = L.nights[prog.night], pool = CAT.filter(x => x.est >= L.lo && x.est <= L.hi), nf = need(o);
+  Object.assign(prog, { cnt:0, got:[], setGot:[] });
+  const L = LV(), o = L.nights[prog.night], pool = CAT.filter(x => x.est >= L.lo && x.est <= L.hi), nf = need(o), cap = Math.min(L.hi * 1.3, Math.max(prog.cash, L.lo * 3) * 1.4);
   let want = [];
-  const left = o.n - prog.cnt, nw = Math.max(2, Math.min(4, left + 1));
-  if (o.type === 'set') want = o.groups.filter((g, k) => !prog.setGot.includes(k)).flatMap(g => shuffle(CAT.filter(x => HEART[g[0]](x) && x.est >= L.lo * .5 && x.est <= L.hi * 1.3)).slice(0, 2)).slice(0, 4);
-  else if (nf) { const wide = CAT.filter(x => nf(x) && x.est >= L.lo * .5 && x.est <= L.hi * 1.3); want = shuffle(wide.length >= nw ? wide : CAT.filter(nf)).slice(0, nw); }
+  if (o.type === 'set') want = o.groups.flatMap(g => shuffle(CAT.filter(x => HEART[g[0]](x) && x.est >= L.lo * .5 && x.est <= cap)).slice(0, 1)).concat(shuffle(CAT.filter(x => o.groups.some(g => HEART[g[0]](x)) && x.est <= cap)).slice(0, 1));
+  else if (nf) { const wide = CAT.filter(x => nf(x) && x.est >= L.lo * .5 && x.est <= cap); want = spread(wide.length >= o.n + 2 ? wide : CAT.filter(nf), o.n + 2); }
   want = [...new Set(want)];
-  const rest = shuffle(pool.filter(x => !want.includes(x) && (!nf || !nf(x)))).slice(0, NLOTS - want.length);
-  // ogni rivale ha il suo budget della serata, come te: se compra alto, dopo ne ha meno
+  const D = prog.dream && !prog.dreamDone && prog.night === prog.dreamAt ? CAT.find(x => x.name === prog.dream.name) : null;
+  const rest = shuffle(pool.filter(x => !want.includes(x) && x !== D && (!nf || !nf(x)))).slice(0, NLOTS - want.length - (D ? 1 : 0));
+  // ogni rivale ha il suo budget della manche, come te: se compra alto, dopo ne ha meno
   chars.forEach(ch => ch.cash = r10(Math.max(prog.cash, L.hi * .8) * (.7 + rnd() * .55)));
-  night = { obj:o, lots:shuffle([...want, ...rest]), count:prog.cnt, got:prog.got.slice(), spent:0, cash0:prog.cash, done:false, asked:false, setGot:prog.setGot.slice(), fav:null, favGot:null };
-  // colpo di fulmine: tre pezzi di stasera, di categorie diverse, fuori dall'obiettivo
-  const cand = [], seen = new Set();
-  for (const x of shuffle(night.lots.filter(x => !nf || !nf(x)))) { if (seen.has(x.cat) || cand.length >= 3) continue; seen.add(x.cat); cand.push(x); }
-  night.cand = cand;
+  const lots = shuffle([...want, ...rest]); if (D) lots.splice(2 + Math.floor(rnd() * (lots.length - 3)), 0, D);
+  night = { obj:o, lots, count:0, got:[], spent:0, cash0:prog.cash, done:false, asked:false, setGot:[], fav:D, favGot:null, dreamLost:null };
 }
 function nightIntro() {
-  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro'; castFor(LV().tier); newTheme(); prepNight(); hud();
+  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro'; castFor(LV().tier); newTheme(); if (!prog.dream) pickDream(); prepNight(); hud(); save();
   const heart = o.type === 'heart' || o.type === 'set';
   card(`<small style="color:var(--muted)">${esc(L.name)} · obiettivo ${prog.night + 1} di ${L.nights.length} · manche ${prog.manche}</small><span class="eyeb${heart ? ' h' : ''}">${heart ? 'Obiettivo di cuore' : 'Obiettivo tecnico'}</span><h2>${esc(o.text)}</h2>
     ${prog.cnt ? `<p style="color:var(--go);font-weight:700">Ne hai già ${prog.cnt} di ${o.n}: l’obiettivo è ancora aperto.</p>` : ''}<p>Premio <b style="color:var(--gold)">${eur(o.prize)}</b>. Hai in cassa <b>${eur(prog.cash)}</b>. In questa manche passano ${NLOTS} lotti.</p>
     <p>${esc(o.hint)}</p><p style="font-size:13px;color:var(--muted)">Anche i rivali hanno un budget: chi compra alto, dopo ne ha meno. In questa manche: ${chars.map(ch => `<b style="color:${rgb(ch.col)}">${esc(ch.name)}</b> ${eur(ch.cash)}`).join(', ')}.</p>${L.first && L.tier > 0 && prog.night === 0 && prog.manche === 1 ? `<p><b>Nuovi rivali da questo livello:</b></p>${rivList()}` : ''}
-    <span class="eyeb h">Colpo di fulmine</span><p style="margin-top:-6px">In questa manche passano anche questi. Scegline uno che ti piace: se lo prendi, la sua stima ti torna come premio e finisce nella tua vetrina.</p>
-    <div class="cf">${night.cand.map((x, i) => `<button data-f="${i}"><i style="background-image:url('${imgOf(x.img)}')"></i>${esc(short(x.name))}</button>`).join('')}</div>
+    ${dreamBox()}
     <button id="gon">Entra in sala</button>`);
-  $('finec').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const k = +b.dataset.f, on = night.fav !== night.cand[k];
-    night.fav = on ? night.cand[k] : null; $('finec').querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', on && x === b)); });
   $('gon').onclick = () => { closeCard(); newNight(); };
 }
+function dreamBox() { const d = prog.dream, x = d && CAT.find(c => c.name === d.name); if (!x || prog.dreamDone) return '';
+  const big = prog.night === 0 && prog.manche === 1;
+  return `<span class="eyeb h">Pezzo da sogno del livello</span><div class="dream${big ? '' : ' mini'}"><i style="background-image:url('${imgOf(x.img)}')"></i><div><b>${esc(short(x.name))}</b><br><small>Stima ${eur(x.est)}</small></div></div>
+    <p style="margin-top:-4px;font-size:13px">${big ? 'Passa una sola volta, in una delle manche di questo livello. I rivali lo vogliono davvero: se lo prendi va nella tua bacheca e ti rende una volta e mezza la stima.' : 'Non è ancora passato: tieni pronti i soldi.'}</p>`; }
 function newNight() { idx = 0; drawObj(); newLot(); }
 const isFav = l => night.fav && l.name === night.fav.name && l.est === night.fav.est;
 // ti serve: si dice solo per gli obiettivi tecnici; quelli di cuore li devi riconoscere tu
@@ -362,7 +372,7 @@ function mkRival(ch, gap, lo, hi, th, keen) {
 function lineLoHi() { const gap = lot.start - lot.floor, lo = lot.floor + gap * .03, hi = Math.max(lo, Math.min(lot.start - gap * .06, lot.est * 1.2)); return { gap, lo, hi }; }
 function newLot() {
   const it = night.lots[idx]; lot = { ...it, key:it.img, img:IMGS[it.img] || 'img/' + it.img + '.webp', start:r10(it.est * 1.5), floor:r10(it.est * .45) };
-  const { gap, lo, hi } = lineLoHi(), keen = needs(lot) || OB().type === 'contest';
+  const { gap, lo, hi } = lineLoHi(), keen = needs(lot) || OB().type === 'contest' || isFav(lot);
   const slots = shuffle([Math.PI / 2 - .55, Math.PI / 2, Math.PI / 2 + .55, -Math.PI / 2 - .55, -Math.PI / 2, -Math.PI / 2 + .55, .3, Math.PI - .3]);
   const who = shuffle(chars.slice()).slice(0, (keen ? 3 : 2) + Math.floor(rnd() * 2));
   rivals = who.map((ch, i) => mkRival(ch, gap, lo, hi, slots[i] + (rnd() - .5) * .25, keen)).sort((p, q) => q.P - p.P);
@@ -370,7 +380,8 @@ function newLot() {
   $('skip').hidden = false; $('who').className = ''; $('pv').style.color = '';
   limg.src = lot.img; $('minl').textContent = 'minimo ' + eur(lot.floor); $('lname').textContent = short(lot.name); $('lest').textContent = 'Stima ' + eur(lot.est);
   $('lnum').textContent = `Lotto ${idx + 1} di ${night.lots.length} · manche ${prog.manche} · ${LV().name.toLowerCase()}`; hud(); drawObj();
-  $('lwant').textContent = [wants(lot) ? 'ti serve' : '', isFav(lot) ? 'colpo di fulmine' : ''].filter(Boolean).join(' · '); $('lwant').classList.toggle('fav', isFav(lot) && !wants(lot));
+  if (isFav(lot)) { prog.dreamDone = true; save(); setTimeout(() => toast('<b style="color:#ffb3d1">Pezzo da sogno</b> · è questo, passa una volta sola'), 400); }
+  $('lwant').textContent = [wants(lot) ? 'ti serve' : '', isFav(lot) ? 'pezzo da sogno' : ''].filter(Boolean).join(' · '); $('lwant').classList.toggle('fav', isFav(lot) && !wants(lot));
   setC('Tocca qui per partire', '');
   $('msg').innerHTML = idx === 0 && prog.level === 0 && prog.night === 0 ? 'Il giallo è il prezzo: si mangia fino alla zona rossa, dove l’asta finisce. La tacca verde è la stima. Chi scende verso il centro vuole comprare.'
     : `Parte da <b>${eur(lot.start)}</b>. Tocca il centro per partire. Trascina a sinistra per saltarlo, a destra per rivedere il lotto passato.`;
@@ -428,8 +439,8 @@ function own(p, note) {
   phase = 'won'; prog.cash -= p; night.spent += p; record('me', null, p); flash = { col:meCol, t:now }; shock = { t:now, col:mix(meCol, [255, 206, 112], .35), k:.6 };
   setC(note || 'Tuo', [255, 255, 255]); showWho('Tuo', meCol, `l’hai preso tu a ${eur(p)}`); $('pv').style.color = rgb(meCol); hud();
   const fake = rnd() < (OB().type === 'fake' ? .45 : FAKE_P), d = lot.est - p, item = { est:lot.est, paid:p, fake:false };
-  const favWin = isFakeAlso => { const b = r10(lot.est * (isFakeAlso ? FAKE_VAL : 1)); prog.cash += b; night.favGot = { name:lot.name, bonus:b }; vAdd(lot); hud();
-    setTimeout(() => toast(`<b style="color:#ffb3d1">Colpo di fulmine</b> · nella tua vetrina, +${eur(b)}`), 900); };
+  const favWin = isFakeAlso => { const b = r10(lot.est * (isFakeAlso ? FAKE_VAL : 1.5)); prog.cash += b; night.favGot = { name:lot.name, bonus:b, paid:p }; vAdd(lot); hud(); shock = { t:now, col:[255, 179, 209], k:1 };
+    setTimeout(() => toast(`<b style="color:#ffb3d1">Pezzo da sogno</b> · nella tua bacheca, +${eur(b)}`), 900); };
   if (!fake) { if (isFav(lot)) favWin(false); else { night.got2 = night.got2 || []; night.got2.push(item); } if (counts(p)) progress(lot.img);
     $('msg').innerHTML = `Pagato <b>${eur(p)}</b>, stima ${eur(lot.est)}: <span class="${d >= 0 ? 'go' : 'risk'}">${sgn(d)}</span>. ${reveal()}`; return done(); }
   phase = 'fake'; $('msg').innerHTML = 'Qualcosa non torna su questo pezzo…';
@@ -443,6 +454,7 @@ function own(p, note) {
 function lose(rv, atPrice, contest, skipped, direct) {
   const p = r10(atPrice == null ? rv.P : atPrice);
   phase = 'lost'; wonBy = rv; flash = { col:rv.col, t:now }; shock = { t:now, col:rv.col, k:1 }; record('rv', rv.ch, p);
+  if (isFav(lot)) night.dreamLost = rv.ch.name;
   rv.ch.cash = Math.max(0, rv.ch.cash - p); const left = rv.ch.cash, broke = left < LV().lo;
   setC(`Preso da ${rv.ch.name}`, [255, 255, 255]); showWho(rv.ch.name, rv.col, `${direct ? 'attacco diretto: ' : ''}l’ha preso ${lui(rv.ch)} a ${eur(p)} · ${broke ? 'è senza soldi' : `${rv.ch.f ? 'le' : 'gli'} restano ${eur(left)}`}`);
   if (broke) setTimeout(() => toast(`<b style="color:${rgb(rv.col)}">${esc(rv.ch.name)}</b> ha finito i soldi per questa manche`), 1200); $('pv').style.color = rgb(rv.col);
@@ -456,7 +468,7 @@ function endMin() { record('none', null, lot.floor); phase = 'end'; flash = { co
 function skip() {
   if (phase !== 'pre' && phase !== 'run') return; const top = rivals.find(r => r.real && r.P >= lot.floor);
   toast(top ? `Saltato · preso da ${esc(top.ch.name)} a ${eur(r10(top.P))}` : 'Saltato · nessuno lo voleva');
-  if (top) { record('rv', top.ch, r10(top.P)); top.ch.cash = Math.max(0, top.ch.cash - r10(top.P)); } else record('none', null, lot.floor);
+  if (top) { if (isFav(lot)) night.dreamLost = top.ch.name; record('rv', top.ch, r10(top.P)); top.ch.cash = Math.max(0, top.ch.cash - r10(top.P)); } else record('none', null, lot.floor);
   phase = 'skip'; calmTo = 1;
   if (isLast()) return recap();
   idx++; newLot(); }
@@ -494,24 +506,23 @@ const resale = () => (night.got2 || []).reduce((s, x) => s + r10(x.est * (x.fake
 function stars(n) { return `<span class="stars" aria-label="${n} stelle su 3">${[0, 1, 2].map(i => `<i class="star${i < n ? ' on' : ''}"></i>`).join('')}</span>`; }
 function recap() {
   phase = 'recap'; const o = OB(), r = resale(); prog.cash += r; hud();
-  const L = LV(), fin = night.done, lastNight = prog.night + 1 >= L.nights.length, lastLevel = prog.level + 1 >= LEVELS.length, st = prog.manche <= 1 ? 3 : prog.manche === 2 ? 2 : 1;
-  const broke = !fin && prog.cash < L.lo * 1.5, loan = r10(L.lo * 4);
+  const L = LV(), fin = night.done, lastNight = prog.night + 1 >= L.nights.length, lastLevel = prog.level + 1 >= LEVELS.length;
+  const gain = prog.cash - night.cash0, st = gain >= o.prize * 1.6 ? 3 : gain >= o.prize ? 2 : 1, keep = night.favGot ? night.favGot.bonus - night.favGot.paid : 0; // il pezzo da sogno resta tuo anche se rigiochi
   card(`<small style="color:var(--muted)">${esc(L.name)} · obiettivo ${prog.night + 1} di ${L.nights.length} · manche ${prog.manche}</small>
-    <h2 style="color:${fin ? '#ffe3a3' : 'var(--ink)'}">${fin ? 'Obiettivo chiuso' : 'Manche chiusa'}</h2>${fin ? stars(st) : `<p style="color:var(--go);font-weight:700">${esc(o.text)}: ${night.count} di ${o.n}. Resta aperto, continui nella prossima manche.</p>`}
+    <h2 style="color:${fin ? '#ffe3a3' : 'var(--risk)'}">${fin ? 'Obiettivo chiuso' : 'Obiettivo mancato'}</h2>${fin ? stars(st) : `<p>${esc(o.text)}: ${night.count} di ${o.n}. Rigiochi la manche con la cassa che avevi all’inizio${keep ? ', più quello che ti ha reso il pezzo da sogno' : ''}.</p>`}
     <div class="rank"><span></span><div>Cassa all’inizio</div><span class="v">${eur(night.cash0)}</span>
       <span></span><div>Speso in sala</div><span class="v" style="color:var(--risk)">−${eur(night.spent)}</span>
-      ${fin ? `<span></span><div>Premio obiettivo<small>chiuso in ${prog.manche} manche</small></div><span class="v" style="color:var(--gold)">+${eur(o.prize)}</span>` : ''}
-      ${night.favGot ? `<span></span><div>Colpo di fulmine<small>${esc(short(night.favGot.name))} è nella tua vetrina</small></div><span class="v" style="color:#ffb3d1">+${eur(night.favGot.bonus)}</span>` : ''}
+      ${fin ? `<span></span><div>Premio obiettivo</div><span class="v" style="color:var(--gold)">+${eur(o.prize)}</span>` : ''}
+      ${night.favGot ? `<span></span><div>Pezzo da sogno<small>${esc(short(night.favGot.name))} è nella tua bacheca</small></div><span class="v" style="color:#ffb3d1">+${eur(night.favGot.bonus)}</span>` : ''}
+      ${night.dreamLost ? `<span></span><div>Pezzo da sogno<small>se l’è preso ${esc(night.dreamLost)}</small></div><span class="v" style="color:var(--muted)">perso</span>` : ''}
       <span></span><div>Rivendita dei pezzi<small>${(night.got2 || []).length} pezzi, veri al 90% della stima</small></div><span class="v" style="color:var(--go)">+${eur(r)}</span>
-      ${broke ? `<span></span><div>Prestito del capo<small>eri quasi a secco</small></div><span class="v" style="color:var(--gold)">+${eur(loan)}</span>` : ''}
-      <span></span><div><b>Cassa adesso</b></div><span class="v"><b>${eur(prog.cash + (broke ? loan : 0))}</b></span></div>
-    <button id="nx">${!fin ? 'Manche dopo' : lastNight ? (lastLevel ? 'Hai finito tutti i livelli: ricomincia' : `Passa al ${esc(LEVELS[prog.level + 1].name)}`) : 'Prossimo obiettivo'}</button>`);
-  if (broke) prog.cash += loan;
+      <span></span><div><b>Cassa ${fin ? 'adesso' : 'per riprovare'}</b></div><span class="v"><b>${eur(fin ? prog.cash : night.cash0 + keep)}</b></span></div>
+    <button id="nx">${!fin ? 'Riprova la manche' : lastNight ? (lastLevel ? 'Hai finito tutti i livelli: ricomincia' : `Passa al ${esc(LEVELS[prog.level + 1].name)}`) : 'Prossimo obiettivo'}</button>`);
   $('nx').onclick = () => { closeCard();
-    if (!fin) prog.manche++;
-    else { Object.assign(prog, { cnt:0, got:[], setGot:[], manche:1 });
+    if (!fin) { prog.cash = night.cash0 + keep; prog.manche++; }
+    else { prog.manche = 1;
       if (!lastNight) prog.night++;
-      else if (!lastLevel) { prog.level++; prog.night = 0; prog.cash += LEVELS[prog.level].cash; if (LEVELS[prog.level].first) hist.length = 0; }
+      else if (!lastLevel) { prog.level++; prog.night = 0; prog.cash += LEVELS[prog.level].cash; prog.dream = null; if (LEVELS[prog.level].first) hist.length = 0; }
       else prog = newProg(); }
     nightIntro(); };
 }
