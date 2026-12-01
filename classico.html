@@ -518,6 +518,8 @@ h1,h2,h3{font-family:var(--f-display);font-weight:500;text-wrap:balance;margin:0
 p{margin:0}
 .eyebrow{font-family:var(--f-num);font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
 .eyebrow b{color:var(--gold);font-weight:600}
+/* titolini colorati, non grigi (1/12): prendono il colore d'accento dello stile */
+html:root:root .eyebrow{color:var(--gold)}html:root:root .bling .eyebrow{color:#ffd98a}html:root:root.pal .eyebrow{color:var(--acc2)}html:root:root[data-theme="redline"] .eyebrow,html:root:root[data-theme="rossooro"] .eyebrow{color:var(--red)}html:root:root[data-theme="noir"] .eyebrow{color:var(--gold-hi)}html:root:root[data-theme="neon"] .eyebrow{color:var(--blue)}html:root:root[data-theme="galleria"] .eyebrow{color:var(--caramel)}html:root:root[data-theme="verde"] .eyebrow{color:var(--brass)}html:root:root[data-theme="azzurro"] .eyebrow{color:var(--royal)}html:root:root[data-theme="s-gelato"] .eyebrow{color:#c93a5a}html:root:root:is([data-theme="tverde"],[data-theme="tradar"]) .eyebrow{color:var(--g)}html:root:root[data-theme="hud"] .eyebrow{color:var(--cy)}html:root:root[data-theme="ferraglia"] .eyebrow{color:var(--go)}html:root:root[data-theme="officina"] .eyebrow{color:#c42f25}
 .muted{color:var(--muted)}
 .c-gold{color:var(--gold-hi)} .c-go{color:var(--go)} .c-risk{color:var(--risk)} .c-rep{color:var(--rep)}
 
