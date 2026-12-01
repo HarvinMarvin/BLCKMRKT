@@ -222,13 +222,13 @@ for (let i = 0; i < NR; i++) {
   }
 }
 tiles.sort((p, q) => q.y - p.y);
-let W = 0, H = 0, cx = 0, cy = 0, K = 1, dpr = 1, bg = null, TH = null;
+let W = 0, H = 0, cx = 0, cy = 0, K = 1, dpr = 1, bg = null, TH = null, thI = 3;
 function size() {
   dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   K = Math.min(W / 390, H / 800) * (W > 700 ? .9 : 1); cx = W / 2; cy = H * .5;
   bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .7);
-  TH = (pal || PALETTES[3]).theme; bg.addColorStop(0, TH.bg[0]); bg.addColorStop(.45, TH.bg[1]); bg.addColorStop(1, TH.bg[2]);
+  TH = PALETTES[thI].theme; bg.addColorStop(0, TH.bg[0]); bg.addColorStop(.45, TH.bg[1]); bg.addColorStop(1, TH.bg[2]);
   document.documentElement.style.setProperty('--bg', TH.css[0]); document.documentElement.style.setProperty('--bg2', TH.css[1]);
 }
 const P = { x:0, y:0 };
@@ -242,27 +242,23 @@ let pal = null, palI = -1, meI = -1, meCol = [94, 232, 255], chars = [], prog = 
 const SAVE = 'blck-anello-v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { return null; } };
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ palI, meI, level:prog.level, night:prog.night, cash:prog.cash })); } catch (e) {} };
-function pickColors(pi, mi) { palI = pi; meI = mi; pal = PALETTES[pi]; meCol = pal.cols[mi][1]; size();
+// colori fissi: tu sei sempre bianco, i rivali sono ciano, fucsia, lime e arancio; cambia solo la tavolozza dell'arena, a ogni serata
+function pickColors() { palI = 0; meI = 4; pal = PALETTES[0]; meCol = pal.cols[4][1]; size();
   castFor(0);
   document.documentElement.style.setProperty('--me', rgb(meCol)); }
+function newTheme() { let k; do k = Math.floor(rnd() * PALETTES.length); while (k === thI); thI = k; size(); }
 function castFor(level) { const others = pal.cols.filter((_, k) => k !== meI); chars = CASTS[level].map((ch, k) => ({ ...ch, col:others[k][1], cname:others[k][0] })); }
 const rivList = () => chars.map(ch => `<div class="riv"><i class="dot" style="background:${rgb(ch.col)};box-shadow:0 0 12px ${rgb(ch.col, .7)}"></i><div><b style="color:${rgb(ch.col)}">${esc(ch.name)}</b><small>${esc(ch.trait)}</small></div></div>`).join('');
 function setupScreen(step) {
-  const c = $('setupc'), sv = load();
+  const c = $('setupc'), sv = load(); pickColors();
   if (step === 1) {
-    c.innerHTML = `<h2>BLCK MRKT - FLOW</h2>` + (sv ? `<button id="cont">Continua: ${esc(LEVELS[sv.level].name)} · serata ${sv.night + 1}</button><p>Oppure scegli una tavolozza per ricominciare.</p>` : '<p>Scegli la tavolozza.</p>') +
-      PALETTES.map((p, i) => `<button class="pal" data-p="${i}"><span>${p.name}</span><span class="dots">${p.cols.map(x => `<i class="dot" style="background:${rgb(x[1])};box-shadow:0 0 10px ${rgb(x[1], .7)}"></i>`).join('')}</span></button>`).join('');
-    if (sv) $('cont').onclick = () => { pickColors(sv.palI, sv.meI); prog = { level:sv.level, night:sv.night, cash:sv.cash }; $('setup').classList.remove('on'); nightIntro(); };
-    c.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { palI = +b.dataset.p; pal = PALETTES[palI]; size(); setupScreen(2); });
-  } else if (step === 2) {
-    c.innerHTML = `<h2>Tu che colore sei?</h2><p>Gli altri quattro colori sono i tuoi rivali.</p><div class="colors">` +
-      pal.cols.map((x, i) => `<div><button data-c="${i}" aria-label="${x[0]}" style="background:${rgb(x[1])};box-shadow:0 0 18px ${rgb(x[1], .6)}"></button><span>${x[0]}</span></div>`).join('') + '</div>';
-    c.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pickColors(palI, +b.dataset.c); setupScreen(3); });
+    c.innerHTML = `<h2>BLCK MRKT - FLOW</h2>` + (sv ? `<button id="cont">Continua: ${esc(LEVELS[sv.level].name)} · serata ${sv.night + 1}</button>` : '') + `<button${sv ? ' class="skip"' : ''} id="newg">${sv ? 'Nuova partita' : 'Inizia'}</button>`;
+    if (sv) $('cont').onclick = () => { prog = { level:sv.level, night:sv.night, cash:sv.cash }; $('setup').classList.remove('on'); nightIntro(); };
+    $('newg').onclick = () => setupScreen(3);
   } else {
     c.innerHTML = `<h2>I rivali del livello 1</h2>` + rivList() +
-      `<p>Ogni serata ha un obiettivo. Lo raggiungi e prendi il premio. I soldi che ti avanzano passano alla serata dopo. Tre serate fanno un livello, e a ogni livello cambiano i rivali.</p><button id="go1">Inizia</button><button class="skip" id="back1">Cambia colori</button>`;
+      `<p>Tu sei il bianco. Ogni serata ha un obiettivo. Lo raggiungi e prendi il premio. I soldi che ti avanzano passano alla serata dopo. Tre serate fanno un livello, e a ogni livello cambiano i rivali.</p><button id="go1">Inizia</button>`;
     $('go1').onclick = () => { prog = { level:0, night:0, cash:LEVELS[0].cash }; $('setup').classList.remove('on'); nightIntro(); };
-    $('back1').onclick = () => setupScreen(1);
   }
 }
 
@@ -273,7 +269,7 @@ const LV = () => LEVELS[prog.level], OB = () => night.obj;
 function card(html) { $('finec').innerHTML = html; $('fine').classList.add('on'); }
 function closeCard() { $('fine').classList.remove('on'); }
 function nightIntro() {
-  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro'; castFor(prog.level);
+  const L = LV(), o = L.nights[prog.night]; save(); phase = 'intro'; castFor(prog.level); newTheme();
   card(`<small style="color:var(--muted)">${esc(L.name)} · serata ${prog.night + 1} di ${L.nights.length}</small><h2>${esc(o.text)}</h2>
     <p>Premio <b style="color:var(--gold)">${eur(o.prize)}</b>. Hai in cassa <b>${eur(prog.cash)}</b>. In sala passano ${NLOTS} lotti.</p>
     <p>${esc(o.hint)}</p>${prog.night === 0 && prog.level > 0 ? `<p><b>Nuovi rivali in questo livello:</b></p>${rivList()}` : ''}<button id="gon">Entra in sala</button>`);
