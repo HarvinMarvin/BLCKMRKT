@@ -4909,7 +4909,7 @@ function trNew(sc) {
 // valore massimo che è disposto a pagare (non lo vedi): sale con la fiducia, mai oltre il suo budget
 // il cliente non sa quanto vale davvero: si fa un'idea sul TUO primo prezzo, più o meno corretta da quanto se ne intende
 const KNOW = { dolce:.3, nonnina:.2, entusiasta:.35, sbrigativo:.4, altezzosa:.5, affarista:.7, pignolo:.75, diffidente:.65 };
-const reff = S => Math.min(S.budget, (S.P || S.V) * S.C.pay * (.74 + .05 * S.trust) * (.6 + .5 * S.sim));
+const reff = S => Math.min(S.budget, (S.P || S.V) * S.C.pay * (.74 + .05 * S.trust) * (.5 + .6 * S.sim));   // più il pezzo è vicino a quello che chiedeva, più è disposto a pagare
 function anchorP(S) {
   // quanto se ne intende: dal carattere, più un po' di caso (magari si è informato)
   const k = clamp((KNOW[S.ch] ?? .5) + (rnd() - .5) * .3, .1, .9), ask = Math.min(S.X, S.V * 2);
@@ -5089,7 +5089,10 @@ function trSim(itemId, inc) {
   if (kindMatch(itemId, t)) return .8;
   const req = t.startsWith('id:') ? [BY_ID[t.slice(3)]] : CATALOG.filter(i => i.tags.includes(t.split('>')[0]));
   const cats = new Set(req.map(i => i.cat)), tags = new Set(req.flatMap(i => i.tags));
-  if (cats.has(it.cat) || it.tags.some(x => tags.has(x))) return .6;
+  // 2/12: conta la vera vicinanza: stessa categoria e valore vicino a quello che chiede = alternativa vera
+  const reqMin = tagMin(inc.tag) || 0;
+  if (cats.has(it.cat)) return it.est >= reqMin * .7 ? .75 : .5;
+  if (it.tags.some(x => tags.has(x))) return .55;
   if (TR_GROUPS.some(g => g.includes(it.cat) && [...cats].some(c => g.includes(c)))) return .3;
   return 0;
 }
@@ -5148,7 +5151,7 @@ Object.assign(A, {
     const it = BY_ID[e.itemId], paid = e.mine || e.incId !== inc.id ? e.cost || 0 : 0;
     const sc = { ch:T.ch, value:Math.max(10, trVal(e)), paid, budget:inc.cash, req:esc(trReq(inc)), item:esc(/^.[A-Z]/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1)),
       cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim:trSim(e.itemId, inc) };
-    T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.tgt = T.S.X; T.phase = 'talk'; openSheet('tratta');
+    T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.trust = Math.max(0, Math.min(10, T.S.trust + (sc.sim - .5) * 3)); T.S.tgt = T.S.X;   // un pezzo vicino lo ben dispone da subito T.phase = 'talk'; openSheet('tratta');
   },
   trBack() { const T = G.ui.tr; if (T && T.S && !T.S.round) { T.u = null; T.S = null; T.phase = 'pick'; openSheet('tratta'); } },
   // il prezzo che dici: lo alzi e lo abbassi come vuoi, da sopra la sua offerta fino al suo budget
@@ -5422,7 +5425,7 @@ const HELP = [
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
     ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, compra il listino della sala e paga gli informatori: costano poco rispetto a quello che rischi.'],
-    ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera.'],
+    ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera. Conta quanto il pezzo è vicino a quello che chiedeva: stesso tipo e valore simile lo convincono molto di più. In asta questi pezzi li vedi segnati «Simile».'],
     ['Soprannomi', 'Se vendi tanto di una cosa, in giro ti danno un soprannome: Tic Tac per gli orologi, Canne Mozze per le armi… Se vendi caro diventi il Condor; se svendi tutto ti chiamano Aspirapolvere.'],
     ['Stelle di fama', 'Bronzo, argento e oro, ognuno da 1 a 3 stelle, poi il Platino. Più sali, più pagano i tuoi pezzi in quello stile e più amatori arrivano. Se per un po’ non vendi in quello stile la fama cala piano, ma non perdi mai più di due gradini; dal Platino non scendi sotto l’oro a 3 stelle.'],
     ['La tua firma', 'In un’asta firmata, se vendi quasi tutto la tua fama sale di più; se resta invenduta più di metà roba, la firma perde credibilità. Prezzi alti sì, ma nel momento giusto.'],
@@ -5880,8 +5883,9 @@ function paySwitch(fit) {
   if (!G.inc) return '';
   const p = payer();
   const who = G.incs.length > 1 ? esc(incName(G.inc)) : 'il cliente';
-  const note = p === 'mio' ? `Resta tuo. Paghi coi tuoi soldi; se non bastano, il resto lo prendi dal budget del cliente${fit ? '' : ' (a tuo rischio)'}.`
-    : (fit ? `Lo paghi col budget di ${who}: è il pezzo da consegnare.` : `Attenzione: ${who} non l’ha chiesto. Pagandolo col suo budget, il costo esce dal tuo avanzo; il pezzo resta nel tuo bunker.`);
+  const lt = !fit && curLot(), simHint = lt && !G.inc.boss && trSim(lt.itemId, G.inc) >= .5 ? ' Però è simile a quello che vuole: se lo compri puoi proporglielo con «Proponi un pezzo».' : '';
+  const note = p === 'mio' ? `Resta tuo. Paghi coi tuoi soldi; se non bastano, il resto lo prendi dal budget del cliente${fit ? '' : ' (a tuo rischio)'}.${simHint}`
+    : (fit ? `Lo paghi col budget di ${who}: è il pezzo da consegnare.` : `Attenzione: ${who} non l’ha chiesto. Pagandolo col suo budget, il costo esce dal tuo avanzo; il pezzo resta nel tuo bunker.${simHint}`);
   return `<div class="paysw${G.incs.length > 1 ? ' multi' : ''}" role="group" aria-label="Per chi compri">
     ${G.incs.map(i => `<button data-act="payWith" data-v="${i.id}" data-k="budget" aria-pressed="${p === 'budget' && i.id === G.act}" style="--ic:${incCol(i)}"><b>${G.incs.length > 1 ? incNum(i) + ' · ' + esc(incName(i)) : 'Per il cliente'}${i.naive ? '<small class="nvt">non se ne intende</small>' : ''}</b><span class="c-gold">${eur(i.cash)}</span></button>`).join('')}
     <button data-act="payWith" data-v="mio" aria-pressed="${p === 'mio'}"><b>Per te</b><span class="c-mine">${eur(G.personal)}<small class="c-gold" style="font-size:13px;font-weight:500"> + budget${G.inc && G.incs.length > 1 ? ' ' + incNum(G.inc) : ''}</small></span></button>
@@ -5904,12 +5908,12 @@ function vLot() {
   const split = payer() === 'mio' && G.inc, nb = G.incs.length > 1 ? ' ' + incNum(G.inc) : '';
   const ticks = split ? [[G.personal, ' mine', 'tuoi'], [w, '', '+ budget' + nb]] : [[w, mine, payer() === 'budget' ? 'budget' : 'tuoi']];
   const tk = ticks.filter(t => inR(t[0])).map(t => ({ p:pct(t[0]), c:t[1], l:t[2] })), cashP = tk.length ? tk[tk.length - 1].p : null;
-  const fitAll = incsFor(it.id);
+  const fitAll = incsFor(it.id), simFor = fitAll.length ? null : G.incs.find(i => !i.boss && trSim(it.id, i) >= .5);   // 2/12: non è quello che chiede, ma ci va vicino
   const cheapFor = fitAll.length ? null : G.incs.find(i => tooCheap(it.id, i)), risky = fitAll.length > 0 && fitAll.every(i => sneaky(it.id, i));
   // richieste dei compratori nel bunker che questo pezzo soddisfa (oltre agli incarichi dei clienti)
   const wantsHere = it.set ? [] : (G.wants || []).filter(w => wantFits(w, it.id)).sort((a, b) => b.f - a.f);
   const wantHint = wantsHere.length ? `<p class="wanthint">${ic('acquirente')}<span>Nel bunker lo cerca <b>${esc(wantsHere[0].buyer)}</b>${wantsHere.length > 1 ? (wantsHere.length === 2 ? ' · e un altro' : ` · e altri ${wantsHere.length - 1}`) : ''}. Quanto paga lo scopri solo quando hai il pezzo.</span></p>` : '';
-  const tag = (!fitAll.length && !cheapFor && wantsHere.length) ? '<span class="tag fit buyer">Ha un compratore</span>' : G.incs.length ? `<span class="tag fit ${fitAll.length ? (risky ? 'yes near' : 'yes') : 'no'}">${fitAll.length ? risky ? `Sotto soglia del ${Math.max(1, Math.round((1 - it.est / tagMin(fitAll[0].tag)) * 100))}% · ${esc(clientOf(fitAll[0].clientId).name)}` : (G.incs.length > 1 ? '✓ Per ' + fitAll.map(i => esc(incName(i))).join(', ') : '✓ Per l’incarico') : cheapFor ? `Vale troppo poco per ${esc(incName(cheapFor))}` : wantsHere.length ? 'Ha un compratore' : 'Non richiesto'}</span>` : (wantsHere.length ? '<span class="tag fit yes">Ha un compratore</span>' : '');
+  const tag = (!fitAll.length && !cheapFor && wantsHere.length) ? '<span class="tag fit buyer">Ha un compratore</span>' : G.incs.length ? `<span class="tag fit ${fitAll.length ? (risky ? 'yes near' : 'yes') : (!cheapFor && !wantsHere.length && simFor) ? 'yes near' : 'no'}">${fitAll.length ? risky ? `Sotto soglia del ${Math.max(1, Math.round((1 - it.est / tagMin(fitAll[0].tag)) * 100))}% · ${esc(clientOf(fitAll[0].clientId).name)}` : (G.incs.length > 1 ? 'Per ' + fitAll.map(i => esc(incName(i))).join(', ') : 'Per l’incarico') : cheapFor ? `Vale troppo poco per ${esc(incName(cheapFor))}` : wantsHere.length ? 'Ha un compratore' : simFor ? `Simile · proponilo a ${esc(incName(simFor))}` : 'Non richiesto'}</span>` : (wantsHere.length ? '<span class="tag fit yes">Ha un compratore</span>' : '');
   return `<section class="lot">${plate(it.id, lot.uid, lot.n, (lot.rare ? '<span class="tag rare">Pezzo raro</span>' : '') + (lot.grow ? '<span class="tag grow">Crescerà</span>' : '') + tag, sessColor(lot), lot.appraised)}
     <div class="info">
       <div class="eyebrow"><b>${c.name}</b> · ${venueOf(c)} · ${CATS[it.cat]}${mktChip(it.cat)}</div>
