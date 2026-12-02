@@ -70,7 +70,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .rank .n{font-family:Anton,Impact,sans-serif;font-size:22px;color:var(--muted)}
 .rank .v{font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
 .rank small{display:block;color:var(--muted);font-size:12px}
-#sk .card{gap:10px;padding:18px 14px;background:var(--bg2);box-shadow:none}#sk .card h2{text-shadow:none}#skst{background:rgba(255,255,255,.03)!important;box-shadow:none!important}
+#sk .card{gap:10px;padding:18px 14px;background:var(--bg2);box-shadow:none}#sk .card h2{text-shadow:none}#skst{box-shadow:none!important}
 #sk h2{font-size:28px}
 #skst{position:relative;width:100%;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,var(--bg2),var(--bg));border:1px solid rgba(246,196,83,.3);touch-action:none}
 #skst canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -795,8 +795,9 @@ function drawCenter(fl) {
 
 /* ---------- prove di abilità: stessa luce dorata, i colori della tua tavolozza ---------- */
 let skAlive = false;
+const thA = () => hsl(TH.hue, Math.min(85, TH.sat + 22), 50).map(Math.round), thB = () => hsl(TH.hue - TH.spread, Math.min(85, TH.sat + 22), 72).map(Math.round);
 function skOpen(title, sub, h) { $('skt').textContent = title; $('sks').textContent = sub; $('skres').textContent = ''; $('skres').style.color = '';
-  const st = $('skst'); st.innerHTML = ''; st.style.height = h; const b = $('skgo'); b.onclick = null; b.onpointerdown = null; b.disabled = false; b.style.background = ''; b.style.color = '';
+  const st = $('skst'); st.innerHTML = ''; st.style.height = h; st.style.background = `radial-gradient(circle at 50% 35%, ${TH.bg[0]}, ${TH.bg[2]})`; const b = $('skgo'); b.onclick = null; b.onpointerdown = null; b.disabled = false; b.style.background = ''; b.style.color = '';
   $('sk').classList.add('on'); skAlive = true; return st; }
 function skClose() { skAlive = false; $('sk').classList.remove('on'); }
 function skResult(win, text, done) { const b = $('skgo'), r = $('skres'), c = win ? [79, 227, 154] : [255, 107, 94];
@@ -813,25 +814,28 @@ function skillPersuadi(rv, p, done, forceV) {
   const V = forceV || ['cerchio', 'botte', 'sfera'][Math.floor(rnd() * 3)];
   const HOW = { cerchio:`Ferma il cerchio di ${rv.ch.name} quando tocca il tuo. Basta un punto.`, botte:`Ferma la palla di ${rv.ch.name} quando tocca la botte del tuo colore. Basta un punto.`, sfera:`Ferma la sfera di ${rv.ch.name} quando è nella zona del tuo colore.` };
   // stile piatto come i tasselli dell'arena: colori pieni, nessun alone
-  const RC = rv.col, ball = (bx, by, br) => { x.fillStyle = rgb(RC); x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill(); };
-  const zfill = zc => rgb(zc);
+  const RC = rv.col, ball = (bx, by, br) => { const g = x.createRadialGradient(bx - br * .35, by - br * .4, br * .05, bx, by, br); g.addColorStop(0, rgb(mix(RC, [255, 255, 255], .55))); g.addColorStop(.55, rgb(RC)); g.addColorStop(1, rgb(mix(RC, [0, 0, 0], .3)));
+    x.fillStyle = g; x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill(); };
+  // la tua zona: bianco che sfuma nel colore chiaro del livello
+  const zfill = (zc, y0, y1) => { if (hit === false) return rgb(zc); const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(1, rgb(thB())); return g; };
   const st = skOpen(`Contesa con ${rv.ch.name}`, `Lo volete tutti e due a ${eur(p)}. ${HOW[V]}`, V === 'sfera' ? 'min(64vw,320px)' : 'min(26vw,130px)');
   $('skt').style.color = rgb(rv.col);
   const o = mkCanvas(st), x = o.x, b = $('skgo'); b.textContent = 'Ferma';
   const ease2 = u => (1 - Math.cos(2 * Math.PI * u)) / 2, Pd = { cerchio:.86, botte:.69 }[V] || .9, seed = rnd();
   let phase2 = 'run', t0 = performance.now(), lastT = 0, hit = null;
-  const geo = t => { const pad = 12, TW = o.W - pad * 2, th = o.H - 24, g = V === 'cerchio' ? { gw:th, gh:th, wr:th / 2 } : { gw:TW * .3, gh:th * .86, wr:th * .3 };
+  const geo = t => { const pad = 0, TW = o.W, th = o.H, // si muovono fino alla cornice, che le taglia
+    g = V === 'cerchio' ? { gw:th, gh:th, wr:th / 2 } : { gw:TW * .3, gh:th * .86, wr:th * .3 };
     return { pad, TW, th, ...g, nx:pad + g.wr + ease2(t / Pd + seed) * (TW - g.wr * 2), zx:pad + TW - g.gw / 2 - ease2(t / (Pd * 1.9) + seed * .37) * (TW - g.gw) }; };
   const sS = t => ({ ang:t * 5.35 + seed * 6, arcC:-t * 1.24 + seed * 3, arcW:.42 });
-  const touchS = t => { const S = Math.min(o.W, o.H), R = S * .36, sr = S * .045, q = sS(t), d = Math.atan2(Math.sin(q.ang - q.arcC), Math.cos(q.ang - q.arcC)); return Math.abs(d) <= q.arcW / 2 + (sr * 1.25) / R; }; // vale quando la palla tocca la zona come la vedi (bordo tondo compreso)
+  const touchS = t => { const S = Math.min(o.W, o.H), R = S * .36, sr = S * .045, q = sS(t), d = Math.atan2(Math.sin(q.ang - q.arcC), Math.cos(q.ang - q.arcC)); return Math.abs(d) <= q.arcW / 2 + (sr * 1.6) / R; }; // vale quando la palla tocca la zona come la vedi (bordo tondo compreso)
   const draw = t => { const { W, H } = o; x.clearRect(0, 0, W, H); const zc = hit === false ? [255, 107, 94] : meCol;
     if (V === 'sfera') { const S = Math.min(W, H), R = S * .36, q = sS(t), sr = S * .045, X = W / 2, Y = H / 2; x.lineCap = 'round';
-      x.strokeStyle = 'rgba(246,196,83,.22)'; x.lineWidth = S * .05; x.beginPath(); x.arc(X, Y, R, 0, Math.PI * 2); x.stroke();
-      x.lineCap = 'butt'; x.strokeStyle = rgb(zc); x.lineWidth = S * .07; x.beginPath(); x.arc(X, Y, R, q.arcC - q.arcW / 2, q.arcC + q.arcW / 2); x.stroke();
+      { const g = x.createLinearGradient(X, Y - R, X, Y + R); g.addColorStop(0, rgb(thA(), .75)); g.addColorStop(1, rgb(mix(thA(), [0, 0, 0], .45), .75)); x.strokeStyle = g; } x.lineWidth = S * .1; x.beginPath(); x.arc(X, Y, R, 0, Math.PI * 2); x.stroke();
+      x.lineCap = 'butt'; x.strokeStyle = zfill(zc, Y - R, Y + R); x.lineWidth = S * .13; x.beginPath(); x.arc(X, Y, R, q.arcC - q.arcW / 2, q.arcC + q.arcW / 2); x.stroke();
       const bx = X + Math.cos(q.ang) * R, by = Y + Math.sin(q.ang) * R;
-      ball(bx, by, sr * 1.25); return; }
+      ball(bx, by, sr * 1.6); return; }
     const g = geo(t), cyy = H / 2; // una sola cornice: quella del riquadro, niente bordo interno
-    x.save(); x.beginPath(); x.roundRect(g.pad, 12, g.TW, g.th, 10); x.clip(); x.fillStyle = zfill(zc);
+    x.save(); x.fillStyle = zfill(zc, cyy - g.gh / 2, cyy + g.gh / 2);
     if (V === 'cerchio') { x.beginPath(); x.arc(g.zx, cyy, g.gh / 2, 0, Math.PI * 2); x.fill(); }
     else { const l = g.zx - g.gw / 2, r = g.zx + g.gw / 2, tp = cyy - g.gh / 2, bt = cyy + g.gh / 2, k = g.gw * .1; x.beginPath(); x.moveTo(l + k, tp); x.lineTo(r - k, tp); x.bezierCurveTo(r - k * .2, tp + g.gh * .25, r, cyy - g.gh * .1, r, cyy); x.bezierCurveTo(r, cyy + g.gh * .1, r - k * .2, bt - g.gh * .25, r - k, bt); x.lineTo(l + k, bt); x.bezierCurveTo(l + k * .2, bt - g.gh * .25, l, cyy + g.gh * .1, l, cyy); x.bezierCurveTo(l, cyy - g.gh * .1, l + k * .2, tp + g.gh * .25, l + k, tp); x.fill(); }
     ball(g.nx, cyy, g.wr); x.restore(); };
@@ -866,7 +870,9 @@ function skillTorre(done) {
       { k:['-1-1-1', '-11-1', '-111', '-1-11'], n:[...n2(-1, 0), 0] }, { k:['-1-11', '1-11', '111', '-111'], n:[0, 0, 1] }, { k:['-1-1-1', '1-1-1', '11-1', '-11-1'], n:[0, 0, -1] }];
     for (const fc of faces) { if (fc.n[0] + fc.n[1] + fc.n[2] <= 0) continue; const lum = .45 + .65 * Math.max(0, fc.n[0] * L[0] + fc.n[1] * L[1] + fc.n[2] * L[2]);
       x.beginPath(); fc.k.forEach((id, i) => { const q = iso(...C[id]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath();
-      x.fillStyle = rgb(col.map(v => Math.round(Math.min(255, v * lum)))); x.fill(); x.strokeStyle = rgb(edge, .9); x.lineWidth = 1.4; x.stroke(); } };
+      const q0 = iso(...C[fc.k[0]]), q2 = iso(...C[fc.k[2]]), gr = x.createLinearGradient(q0[0], q0[1], q2[0], q2[1]);
+      gr.addColorStop(0, rgb(col.map(v => Math.round(Math.min(255, v * lum * 1.12))))); gr.addColorStop(1, rgb(col.map(v => Math.round(Math.min(255, v * lum * .82)))));
+      x.fillStyle = gr; x.fill(); x.strokeStyle = rgb(edge, .45); x.lineWidth = 1; x.stroke(); } };
   const end = win => { if (ph === 'done') return; ph = 'done'; skResult(win, win ? 'Regge: ti accorgi del falso' : 'È caduta: il falso ti è sfuggito', done); };
   const loop = n => { if (!skAlive) { o.ro.disconnect(); return; }
     if (!last2) last2 = n; const dt = Math.min(50, n - last2); last2 = n; S = Math.min(o.W / 980, o.H / 900);
@@ -877,8 +883,8 @@ function skillTorre(done) {
     else if (plate.speed > .01) { acc += dt; while (acc >= STEP) { Engine.update(engine, STEP); acc -= STEP; } }
     x.clearRect(0, 0, o.W, o.H); x.save(); x.translate(o.W / 2, o.H * .74);
     x.globalCompositeOperation = 'lighter'; x.globalCompositeOperation = 'source-over';
-    const behind = plate.position.y > BASE_TOP + PH; if (behind) box(plate, meCol, mix(meCol, [255, 255, 255], .5));
-    box(base, [246, 196, 83], [255, 236, 190], BW); if (!behind) box(plate, meCol, mix(meCol, [255, 255, 255], .5)); x.restore();
+    const cA = thA(), cB = thB(), behind = plate.position.y > BASE_TOP + PH; if (behind) box(plate, cB, mix(cB, [255, 255, 255], .6));
+    box(base, cA, mix(cA, [255, 255, 255], .5), BW); if (!behind) box(plate, cB, mix(cB, [255, 255, 255], .6)); x.restore();
     requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const act = e => { if (e) e.preventDefault(); if (ph !== 'slide') return; const s = (performance.now() - t0) / 1000;
