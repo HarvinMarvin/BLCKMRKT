@@ -805,7 +805,7 @@ const glow = (x, X, Y, r, col, a) => { const g = x.createRadialGradient(X, Y, 0,
 /* Persuadilo: contesa con un rivale. Una delle tre varianti a caso, un solo tentativo */
 function skillPersuadi(rv, p, done, forceV) {
   const V = forceV || ['cerchio', 'botte', 'sfera'][Math.floor(rnd() * 3)];
-  const HOW = { cerchio:`Ferma il cerchio di ${rv.ch.name} quando tocca il tuo. Basta un punto.`, botte:`Ferma la palla di ${rv.ch.name} quando tocca la botte del tuo colore. Basta un punto.`, sfera:`Ferma la sfera di ${rv.ch.name} quando è nella zona del tuo colore.` };
+  const HOW = { cerchio:`Ferma il cerchio di ${rv.ch.name} quando tocca il tuo. Basta un punto.`, botte:`Ferma la palla di ${rv.ch.name} quando tocca la sfera grande del tuo colore. Basta un punto.`, sfera:`Ferma la sfera di ${rv.ch.name} quando è nella zona del tuo colore.` };
   // stile piatto come i tasselli dell'arena: colori pieni, nessun alone
   const RC = rv.col, ball = (bx, by, br) => { const g = x.createRadialGradient(bx - br * .35, by - br * .4, br * .05, bx, by, br); g.addColorStop(0, rgb(mix(RC, [255, 255, 255], .55))); g.addColorStop(.55, rgb(RC)); g.addColorStop(1, rgb(mix(RC, [0, 0, 0], .3)));
     x.fillStyle = g; x.beginPath(); x.arc(bx, by, br, 0, Math.PI * 2); x.fill(); };
@@ -817,7 +817,7 @@ function skillPersuadi(rv, p, done, forceV) {
   const ease2 = u => (1 - Math.cos(2 * Math.PI * u)) / 2, Pd = { cerchio:.86, botte:.69 }[V] || .9, seed = rnd();
   let phase2 = 'run', t0 = performance.now(), lastT = 0, hit = null;
   const geo = t => { const pad = 0, TW = o.W, th = o.H, // si muovono fino alla cornice, che le taglia
-    g = V === 'cerchio' ? { gw:th * .8, gh:th * .8, wr:th * .4 } : { gw:TW * .3, gh:th * .8, wr:th * .3 };
+    g = V === 'cerchio' ? { gw:th * .8, gh:th * .8, wr:th * .4 } : { gw:th * .86, gh:th * .86, wr:th * .26 }; // botte: ora una sfera grande e tonda dietro alla palla
     // tondi anche quando escono: più bassi della cornice, e ai lati vanno un po' oltre il bordo
     const ox = g.wr * .45, oz = g.gw * .2;
     return { pad, TW, th, ...g, nx:g.wr - ox + ease2(t / Pd + seed) * (TW - g.wr * 2 + ox * 2), zx:TW - g.gw / 2 + oz - ease2(t / (Pd * 1.9) + seed * .37) * (TW - g.gw + oz * 2) }; };
@@ -831,7 +831,7 @@ function skillPersuadi(rv, p, done, forceV) {
       ball(bx, by, sr * 1.6); return; }
     const g = geo(t), cyy = H / 2; // una sola cornice: quella del riquadro, niente bordo interno
     x.save(); x.fillStyle = zfill(zc, cyy - g.gh / 2, cyy + g.gh / 2);
-    if (V === 'cerchio') { x.beginPath(); x.arc(g.zx, cyy, g.gh / 2, 0, Math.PI * 2); x.fill(); }
+    if (V === 'cerchio' || V === 'botte') { x.beginPath(); x.arc(g.zx, cyy, g.gh / 2, 0, Math.PI * 2); x.fill(); }
     else { const l = g.zx - g.gw / 2, r = g.zx + g.gw / 2, tp = cyy - g.gh / 2, bt = cyy + g.gh / 2, k = g.gw * .1; x.beginPath(); x.moveTo(l + k, tp); x.lineTo(r - k, tp); x.bezierCurveTo(r - k * .2, tp + g.gh * .25, r, cyy - g.gh * .1, r, cyy); x.bezierCurveTo(r, cyy + g.gh * .1, r - k * .2, bt - g.gh * .25, r - k, bt); x.lineTo(l + k, bt); x.bezierCurveTo(l + k * .2, bt - g.gh * .25, l, cyy + g.gh * .1, l, cyy); x.bezierCurveTo(l, cyy - g.gh * .1, l + k * .2, tp + g.gh * .25, l + k, tp); x.fill(); }
     ball(g.nx, cyy, g.wr); x.restore(); };
   const loop = n => { if (!skAlive) { o.ro.disconnect(); return; } if (phase2 === 'run') lastT = (n - t0) / 1000; draw(lastT); requestAnimationFrame(loop); };
