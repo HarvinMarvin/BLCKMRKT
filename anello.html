@@ -817,8 +817,10 @@ function skillPersuadi(rv, p, done, forceV) {
   const ease2 = u => (1 - Math.cos(2 * Math.PI * u)) / 2, Pd = { cerchio:.86, botte:.69 }[V] || .9, seed = rnd();
   let phase2 = 'run', t0 = performance.now(), lastT = 0, hit = null;
   const geo = t => { const pad = 0, TW = o.W, th = o.H, // si muovono fino alla cornice, che le taglia
-    g = V === 'cerchio' ? { gw:th, gh:th, wr:th / 2 } : { gw:TW * .3, gh:th * .86, wr:th * .3 };
-    return { pad, TW, th, ...g, nx:pad + g.wr + ease2(t / Pd + seed) * (TW - g.wr * 2), zx:pad + TW - g.gw / 2 - ease2(t / (Pd * 1.9) + seed * .37) * (TW - g.gw) }; };
+    g = V === 'cerchio' ? { gw:th * .8, gh:th * .8, wr:th * .4 } : { gw:TW * .3, gh:th * .8, wr:th * .3 };
+    // tondi anche quando escono: più bassi della cornice, e ai lati vanno un po' oltre il bordo
+    const ox = g.wr * .45, oz = g.gw * .2;
+    return { pad, TW, th, ...g, nx:g.wr - ox + ease2(t / Pd + seed) * (TW - g.wr * 2 + ox * 2), zx:TW - g.gw / 2 + oz - ease2(t / (Pd * 1.9) + seed * .37) * (TW - g.gw + oz * 2) }; };
   const sS = t => ({ ang:t * 5.35 + seed * 6, arcC:-t * 1.24 + seed * 3, arcW:.42 });
   const touchS = t => { const S = Math.min(o.W, o.H), R = S * .36, sr = S * .045, q = sS(t), d = Math.atan2(Math.sin(q.ang - q.arcC), Math.cos(q.ang - q.arcC)); return Math.abs(d) <= q.arcW / 2 + (sr * 1.6) / R; }; // vale quando la palla tocca la zona come la vedi (bordo tondo compreso)
   const draw = t => { const { W, H } = o; x.clearRect(0, 0, W, H); const zc = hit === false ? [255, 107, 94] : meCol;
