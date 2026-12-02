@@ -830,7 +830,7 @@ function skillPersuadi(rv, p, done, forceV) {
       x.lineCap = 'butt'; x.strokeStyle = rgb(zc); x.lineWidth = S * .07; x.beginPath(); x.arc(X, Y, R, q.arcC - q.arcW / 2, q.arcC + q.arcW / 2); x.stroke();
       const bx = X + Math.cos(q.ang) * R, by = Y + Math.sin(q.ang) * R;
       ball(bx, by, sr * 1.25); return; }
-    const g = geo(t), cyy = H / 2; x.strokeStyle = 'rgba(246,196,83,.35)'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(g.pad, 12, g.TW, g.th, 10); x.stroke();
+    const g = geo(t), cyy = H / 2; // una sola cornice: quella del riquadro, niente bordo interno
     x.save(); x.beginPath(); x.roundRect(g.pad, 12, g.TW, g.th, 10); x.clip(); x.fillStyle = zfill(zc);
     if (V === 'cerchio') { x.beginPath(); x.arc(g.zx, cyy, g.gh / 2, 0, Math.PI * 2); x.fill(); }
     else { const l = g.zx - g.gw / 2, r = g.zx + g.gw / 2, tp = cyy - g.gh / 2, bt = cyy + g.gh / 2, k = g.gw * .1; x.beginPath(); x.moveTo(l + k, tp); x.lineTo(r - k, tp); x.bezierCurveTo(r - k * .2, tp + g.gh * .25, r, cyy - g.gh * .1, r, cyy); x.bezierCurveTo(r, cyy + g.gh * .1, r - k * .2, bt - g.gh * .25, r - k, bt); x.lineTo(l + k, bt); x.bezierCurveTo(l + k * .2, bt - g.gh * .25, l, cyy + g.gh * .1, l, cyy); x.bezierCurveTo(l, cyy - g.gh * .1, l + k * .2, tp + g.gh * .25, l + k, tp); x.fill(); }
