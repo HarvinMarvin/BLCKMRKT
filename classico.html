@@ -4262,7 +4262,7 @@ const A = {
     render(); flashMoney();
   },
   // aste mie: servono almeno 5 pezzi; scegli da 3 a 8 pezzi; passano uno alla volta
-  boxOpen() { if (G.state !== 'HUB') return; G.mybox = { sel:[], price:0, custom:false }; openSheet('box'); },
+  boxOpen() { if (G.state !== 'HUB') return; if (boxBanLeft()) return toast(`Per altri ${boxBanLeft()} giorni nessuno ti compra una box`); G.mybox = { sel:[], price:0, custom:false }; openSheet('box'); },
   boxToggle(u) { const B = G.mybox; if (!B || G.state !== 'HUB') return; const e = G.bunker.find(x => x.uid === u); if (!e || !boxOk(e)) return;
     B.res = null; B.sel = B.sel.includes(u) ? B.sel.filter(x => x !== u) : [...B.sel, u]; if (!B.custom) B.price = boxDef(); else B.price = Math.min(B.price, boxDef() * 3); openSheet('box'); },
   boxAdj(d) { const B = G.mybox; if (!B || !B.sel.length) return; const step = Math.max(10, r10(boxDef() * 0.05)); B.price = Math.max(10, r10(B.price + d * step)); B.custom = true; openSheet('box'); },
@@ -4278,8 +4278,10 @@ const A = {
       note(`Box chiusa venduta (${items.length} pezzi): +${eur(price)}`); const d = price - paid;
       // il compratore la apre: se c'era fuffa pagata cara la voce gira (box che si vendono peggio per una settimana), se ha fatto un affare gira bene
       const val = items.reduce((s, e) => s + myStima(e), 0), ratio = val / price; let voice = '';
-      if (ratio < 0.6) { G.boxRep = { v: Math.max(-2, boxRepNow() - 1), until: G.day + 7 }; voice = ' · l’ha aperta: c’era poca roba, la voce gira e per una settimana le tue box si vendono peggio'; }
-      else if (ratio > 1.3) { G.boxRep = { v: Math.min(2, boxRepNow() + 1), until: G.day + 7 }; voice = ' · l’ha aperta e ci ha fatto un affare: la voce gira bene'; }
+      // 2/12: se lo freghi niente sconto sul prezzo: per un po' nessuno ti compra più una box (più lo freghi, più dura)
+      if (ratio < 0.6) { const days = ratio < 0.4 ? 14 : 7; G.boxBan = G.day + days; voice = ` · l’ha aperta e si sente fregato: la voce gira, per ${days} giorni nessuno ti compra una box`; notify('Box: si sente fregato', `Dentro c’era roba per molto meno di quello che ha pagato. La voce gira: per ${days} giorni non puoi vendere box.`, 'risk'); }
+      else if (ratio > 1.3) { G.boxRep = { v: Math.min(2, boxRepNow() + 1), until: G.day + 7 }; voice = ' · l’ha aperta ed è contento, ci ha fatto un affare: la voce gira bene'; }
+      else voice = ' · l’ha aperta: gli sta bene così';
       G.mybox = { sel:[], price:0, custom:false, res:{ ok:true, txt:`Box venduta: +${eur(price)}`, sub: (d > 0 ? `+${eur(d)} sul pagato` : d < 0 ? `−${eur(-d)} sotto il pagato` : 'in pari') + voice } };
       render(); openSheet('box'); flashMoney();
     } else { B.res = { ok:false, txt:`Nessuno l’ha presa a ${eur(price)}`, sub:'È passato un giorno: abbassa il prezzo o riprova' }; render(); openSheet('box'); }
@@ -4509,6 +4511,7 @@ const boxP = x => { const P = [[0.5, .9], [0.75, .6], [1, .35], [1.3, .15], [1.6
 // il compratore non sa cosa c'è dentro: confronta il prezzo con quanto costa di solito una box al tuo livello
 // (e con la voce che gira sulle tue box: chi ci ha trovato fuffa cara lo racconta, chi ha fatto un affare pure)
 const boxRepNow = () => G.boxRep && G.boxRep.until > G.day ? G.boxRep.v : 0;
+const boxBanLeft = () => Math.max(0, (G.boxBan || 0) - G.day);   // giorni in cui nessuno ti compra una box (dopo averne rifilata una fregatura)
 const boxTyp = {}; // quanto vale di solito un pezzo al tuo livello (mediana delle stime della fascia)
 const typPiece = k => boxTyp[k] || (boxTyp[k] = (() => { const r = CFG.ranks[k], v = CATALOG.filter(i => !i.set && i.est >= r.minEst && i.est <= Math.min(r.maxEst, r.minEst * 20 + 1500)).map(i => i.est).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 300; })());
 // prezzo "giusto" di una box chiusa: i pezzi valgono di solito tanto, ma al buio si paga circa la metà
@@ -5415,7 +5418,7 @@ const HELP = [
     ['Svendita', 'Per liberarti della roba: non conta per la fama, né in bene né in male.'],
     ['Il minimo', 'Di base è quello che hai pagato più il 10%: non ci perdi. Alzalo per vendere bene; sopra la stima compra solo un amatore. I pallini ti dicono quanto è probabile che venda.'],
     ['Vendere un falso', 'A un compratore del bunker puoi rifilarlo come vero: il gioco ti avvisa che è un falso e parte Persuadilo. Più vale il pezzo, più è difficile. Se lo manchi e se ne accorge: vendita saltata, piccola multa e un po’ di fama in meno.'],
-    ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Se rifili fuffa cara la voce gira e per una settimana le box si vendono peggio.'],
+    ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
     ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, compra il listino della sala e paga gli informatori: costano poco rispetto a quello che rischi.'],
@@ -5686,7 +5689,7 @@ function vBunker() {
     .map(([k, l]) => `<button data-act="btab" data-v="${k}" ${G.btab === k ? 'aria-current="true"' : ''}>${l}${k === 'offerte' && nOff ? `<span class="badge">${nOff}</span>` : ''}${k === 'richieste' && nW ? `<span class="badge">${nW}</span>` : ''}${k === 'informatori' && G.box ? '<span class="badge">1</span>' : ''}</button>`).join('');
   let body = '';
   if (G.btab === 'magazzino') {
-    body = `<div class="card under" style="padding:14px 16px"><div><b>La tua asta</b><div class="note">${G.bunker.length >= CFG.myAuctionMin ? `Scegli da ${CFG.myAuctionPick[0]} a ${CFG.myAuctionPick[1]} pezzi e vendili uno dopo l’altro.` : `Ti servono almeno ${CFG.myAuctionMin} pezzi: ne hai ${G.bunker.length}.`}</div></div><button class="btn btn-go btn-sm" data-act="myOpen" ${G.bunker.length >= CFG.myAuctionMin ? '' : 'disabled'}>Organizza un’asta</button></div><div class="card under" style="padding:14px 16px"><div><b>Box chiusa</b><div class="note">Più pezzi insieme a un prezzo tuo: utile per liberarti degli invenduti.</div></div><button class="btn btn-ghost btn-sm" data-act="boxOpen" ${G.bunker.filter(boxOk).length >= 2 ? '' : 'disabled'}>Fai una box</button></div>${fameCard()}` + (G.bunker.length ? `<div class="shelves">${G.bunker.map(e => { const it = BY_ID[e.itemId], forIncs = G.incs.filter(i => okFor(e, i)), forInc = forIncs.length > 0, sale = e.listed || G.auto;
+    body = `<div class="card under" style="padding:14px 16px"><div><b>La tua asta</b><div class="note">${G.bunker.length >= CFG.myAuctionMin ? `Scegli da ${CFG.myAuctionPick[0]} a ${CFG.myAuctionPick[1]} pezzi e vendili uno dopo l’altro.` : `Ti servono almeno ${CFG.myAuctionMin} pezzi: ne hai ${G.bunker.length}.`}</div></div><button class="btn btn-go btn-sm" data-act="myOpen" ${G.bunker.length >= CFG.myAuctionMin ? '' : 'disabled'}>Organizza un’asta</button></div><div class="card under" style="padding:14px 16px"><div><b>Box chiusa</b><div class="note${boxBanLeft() ? ' warn' : ''}">${boxBanLeft() ? `Hai rifilato una fregatura: per altri ${boxBanLeft()} giorni nessuno ti compra una box.` : 'Più pezzi insieme a un prezzo tuo: utile per liberarti degli invenduti.'}</div></div><button class="btn btn-ghost btn-sm" data-act="boxOpen" ${G.bunker.filter(boxOk).length >= 2 && !boxBanLeft() ? '' : 'disabled'}>Fai una box</button></div>${fameCard()}` + (G.bunker.length ? `<div class="shelves">${G.bunker.map(e => { const it = BY_ID[e.itemId], forIncs = G.incs.filter(i => okFor(e, i)), forInc = forIncs.length > 0, sale = e.listed || G.auto;
       return `<button class="slot${e.mine ? ' card-mine' : ''}" data-act="item" data-u="${e.uid}">${e.mine ? '<span class="flag mine">★ Tuo</span>' : ''}${forInc ? '<span class="flag inc">Incarico</span>' : ''}${wantsFor(e.itemId).length ? '<span class="flag sale">Richiesto</span>' : sale ? '<span class="flag sale">In vendita</span>' : ''}
         ${cardArt(e.itemId, 'c' + e.uid)}<div class="nm">${esc(it.name)}${it.set ? ` <b>×${it.set.length}</b>` : ''}</div><div class="vl num ${e.appraised === 'falso' ? 'c-risk' : gainCls(marketVal(e), e.cost)}">${eur(marketVal(e))}</div><div class="pd">pagato <b class="c-mine">${eur(e.cost)}</b></div>${e.appraised === 'vero' ? '<span class="perok">✓ Autentico</span>' : ''}${e.appraised ? '' : `<span class="perbtn" data-act="appraiseItem" data-u="${e.uid}" role="button">Perito · ${eur(appraisalCost(e.itemId))}</span>`}${e.appraised === 'falso' ? '<span class="flag fakef">Falso</span>' : ''}</button>`; }).join('')}</div>`
       : `<div class="card empty">${ic('bunker')}<p style="margin-top:10px">Il bunker è vuoto. Quello che compri alle aste finisce qui.</p></div>`);
