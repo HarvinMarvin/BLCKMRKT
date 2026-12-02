@@ -2379,10 +2379,11 @@ const CFG = {
   repDeliver: 3, repBonusMargin: 0.35, repAbandon: 3,
   /* livello da 1 a 99; ogni 20 una categoria (ranks). Tarato con la simulazione del 5/11/2026 */
   // Padrino e Pezzo grosso (23/11): probabilità per fascia, quanto pagano (× il budget normale), pazienza e punizioni
-  boss: { padrinoP:[0.02, 0.03, 0.05, 0.07, 0.10], grossoP:[0.04, 0.06, 0.08, 0.11, 0.14], pay:{ padrino:3, grosso:2 }, patience:6, grossoCut:0.3, grossoFame:2, grossoDrop:5, gift:{ padrino:0.1, grosso:0.05 }, bonusPts:{ padrino:3, grosso:2 } },
+  boss: { padrinoP:[0.02, 0.03, 0.05, 0.07, 0.10], grossoP:[0.04, 0.06, 0.08, 0.11, 0.14], pay:{ padrino:3, grosso:2 }, patience:6, grossoCut:0.3, grossoFame:2, grossoDrop:5, gift:{ padrino:0.1, grosso:0.05 }, bonusPts:{ padrino:2, grosso:1 } },
   lv: { S:[600, 2500, 3000, 8000, 20000],      // budget "normale" di un incarico in ciascuna categoria: vale 2 punti
         cost:[1, 1.5, 2, 2, 2.5],               // punti per salire di un numero, per categoria (più in alto, più lento)
         gateDel:[5, 7, 9, 11], gateVal:[3000, 12000, 35000, 120000], // per passare alla categoria dopo: consegne minime e valore minimo consegnato
+        step:[350, 2300, 7000, 21000, 75000], maxDel:2.5,   // 2/12: sali in euro consegnati: ogni livello costa step € di incarichi; una consegna vale al massimo maxDel livelli (così servono almeno 8 consegne per fascia)
         boost:2, dropAbandon:2, dropFake:1, coldDays:14, debtDays:3, restartMoney:100 },
   reqMinF: 0.8,                      // il cliente accetta pezzi con stima ≥ 80% del pezzo a cui punta
   budgetFactor: [1.18, 1.42],         // budget = valore del pezzo a cui punta × fattore
@@ -2980,6 +2981,7 @@ Object.assign(STYLE, { animali:'Animali', armi:'Armi', stranezze:'Misteri' });
 Object.assign(CFG.durationS, { animali:13, armi:13.5, stranezze:15 });
 Object.assign(TAGS, { animale:'Un animale', gatto:'Un gattino di razza', cane:'Un cucciolo di razza', uccello:'Un uccello', pesce:'Un pesce pregiato',
   rettile:'Un rettile', scimmia:'Una scimmietta', esotico:'Un animale esotico', piccolo:'Un animaletto', arma:'Un’arma', arma_antica:'Un’arma antica', stranezza:'Una stranezza', alieno:'Qualcosa venuto da fuori' });
+Object.assign(TAGS, { felino:'Un grande felino', calcio:'Un cimelio del calcio', cinema:'Un cimelio del cinema', ufo:'Un pezzo di UFO', mito:'Un pezzo leggendario', rock:'Un cimelio del rock', storia:'Un pezzo di storia', motori:'Un cimelio dei motori' });   // 2/12: richieste dei clienti ricchi
 const NEWCAT_ITEMS = [["animal_001", "animali", "Coppia di criceti dorati", "Due esemplari giovani, maschio e femmina.", 60, ["animale", "piccolo"]], ["animal_002", "animali", "Coppia di cocorite", "Una verde e una azzurra, già abituate alla mano.", 80, ["animale", "uccello"]], ["animal_003", "animali", "Coppia di canarini da canto", "Gialli, il maschio canta già.", 120, ["animale", "uccello"]], ["animal_004", "animali", "Coppia di colombe bianche", "Colombe da cerimonia, addestrate a tornare.", 150, ["animale", "uccello"]], ["animal_005", "animali", "Pesce rosso oranda", "Testa a \"cappuccio\", lungo 9 cm.", 80, ["animale", "pesce"]], ["animal_006", "animali", "Coppia di conigli nani ariete", "Orecchie pendenti, due mesi.", 200, ["animale", "piccolo"]], ["animal_007", "animali", "Tartaruga di terra di Hermann", "Giovane, carapace giallo e nero.", 300, ["animale", "rettile"]], ["animal_008", "animali", "Gattino British Shorthair", "Blu, occhi ramati, con pedigree.", 900, ["animale", "gatto"]], ["animal_009", "animali", "Gattino Ragdoll", "Occhi azzurri, mantello colorpoint.", 1200, ["animale", "gatto"]], ["animal_010", "animali", "Cucciolo di Barboncino toy", "Albicocca, nove settimane.", 1500, ["animale", "cane"]], ["animal_011", "animali", "Cucciolo di Bulldog francese", "Fulvo, orecchie a pipistrello, pedigree.", 2000, ["animale", "cane"]], ["animal_012", "animali", "Coppia di inseparabili", "Testa pesca, sempre insieme.", 250, ["animale", "uccello"]], ["animal_013", "animali", "Pesce combattente Betta", "Maschio, pinne a velo rosso e blu.", 60, ["animale", "pesce"]], ["animal_014", "animali", "Gattino Maine Coon", "Tigrato, ciuffi sulle orecchie.", 1800, ["animale", "gatto"]], ["animal_015", "animali", "Gattino Sphynx", "Senza pelo, rosa, occhi verdi.", 2200, ["animale", "gatto"]], ["animal_016", "animali", "Cucciolo di Volpino di Pomerania", "Arancio, sembra un batuffolo.", 2500, ["animale", "cane"]], ["animal_017", "animali", "Cucciolo di Chihuahua", "A pelo lungo, sta in una mano.", 1800, ["animale", "cane"]], ["animal_018", "animali", "Carpa Koi Kohaku", "Bianca e rossa, 30 cm.", 1500, ["animale", "pesce"]], ["animal_019", "animali", "Iguana verde", "Giovane, 40 cm con la coda.", 300, ["animale", "rettile", "esotico"]], ["animal_020", "animali", "Pitone reale", "Fase \"banana\", docile.", 500, ["animale", "rettile", "esotico"]], ["animal_021", "animali", "Gattino Bengala", "Maculato come un leopardo.", 3000, ["animale", "gatto"]], ["animal_022", "animali", "Gattino Savannah F1", "Prima generazione, metà serval.", 15000, ["animale", "gatto", "esotico"]], ["animal_023", "animali", "Cucciolo di Shiba Inu", "Rosso sesamo, pedigree giapponese.", 3500, ["animale", "cane"]], ["animal_024", "animali", "Coppia di cacatua ciuffo giallo", "Parlano tutti e due, senza documenti.", 4000, ["animale", "uccello", "esotico"]], ["animal_025", "animali", "Pappagallo cenerino", "Coda rossa, ripete le frasi.", 2500, ["animale", "uccello", "esotico"]], ["animal_026", "animali", "Arowana asiatica rossa", "Il \"pesce drago\" che porta fortuna.", 8000, ["animale", "pesce", "esotico"]], ["animal_027", "animali", "Camaleonte pantera", "Cambia dal verde al rosso.", 600, ["animale", "rettile", "esotico"]], ["animal_028", "animali", "Volpe fennec", "Orecchie enormi, del deserto.", 4000, ["animale", "esotico"]], ["animal_029", "animali", "Uistitì", "Scimmietta che sta in un palmo.", 4000, ["animale", "scimmia", "esotico"]], ["animal_030", "animali", "Scimmia cappuccina", "Giovane femmina, sveglissima.", 8000, ["animale", "scimmia", "esotico"]], ["animal_031", "animali", "Tucano", "Becco arancio di 20 cm.", 9000, ["animale", "uccello", "esotico"]], ["animal_032", "animali", "Coppia di ara macao", "Rosso, giallo e blu, con anello falso.", 12000, ["animale", "uccello", "esotico"]], ["animal_033", "animali", "Serval", "Gatto selvatico africano, cucciolo.", 10000, ["animale", "esotico"]], ["animal_034", "animali", "Lemure catta", "Coda ad anelli, dal Madagascar.", 15000, ["animale", "scimmia", "esotico"]], ["animal_035", "animali", "Ara giacinto", "Il pappagallo più grande, blu cobalto.", 15000, ["animale", "uccello", "esotico"]], ["animal_036", "animali", "Tartaruga radiata", "Specie protetta, carapace a stelle.", 12000, ["animale", "rettile", "esotico"]], ["animal_037", "animali", "Cucciolo di ghepardo", "Tre mesi, criniera grigia sulla schiena.", 40000, ["animale", "esotico"]], ["animal_038", "animali", "Carpa Koi campionessa", "Premiata in Giappone, 70 cm.", 60000, ["animale", "pesce", "esotico"]], ["animal_039", "animali", "Ara di Spix", "Quasi estinta, la più cercata al mondo.", 90000, ["animale", "uccello", "esotico"]], ["weapon_001", "armi", "Pistola lanciarazzi da marina", "Arancione, per segnalazioni.", 150, ["arma"]], ["weapon_002", "armi", "Balestra compound «Strale»", "Con mirino e frecce in carbonio.", 450, ["arma"]], ["weapon_003", "armi", "Revolver calibro 38 a canna corta", "Brunito, guancette in legno.", 900, ["arma"]], ["weapon_004", "armi", "Pistola semiautomatica «Vespa 92», calibro 9", "Con due caricatori.", 800, ["arma"]], ["weapon_005", "armi", "Pistola automatica compatta «Vespa Nano»", "Tascabile, polimero nero.", 650, ["arma"]], ["weapon_006", "armi", "Fucile a pompa «Tornado 12»", "Calcio sintetico, canna 50 cm.", 700, ["arma"]], ["weapon_007", "armi", "Doppietta sovrapposta «Valtrompia»", "Bascula incisa a mano.", 2500, ["arma"]], ["weapon_008", "armi", "Carabina di precisione «Falco 308»", "Con ottica e bipiede.", 3500, ["arma"]], ["weapon_009", "armi", "Mitraglietta compatta «Ape 5»", "Senza matricola.", 3000, ["arma"]], ["weapon_010", "armi", "Revolver Magnum calibro 44", "Canna da 8 pollici, cromato.", 1800, ["arma"]], ["weapon_011", "armi", "Derringer da panciotto della Contessa Lamberti", "Due colpi, impugnatura in madreperla.", 2500, ["arma", "arma_antica"]], ["weapon_012", "armi", "Pistola a pietra focaia del Sindaco Ferraris, 1790", "Canna in ottone, legno di noce.", 4500, ["arma", "arma_antica"]], ["weapon_013", "armi", "Moschetto del brigante Cavanna, 1860", "Con le tacche sul calcio.", 5000, ["arma", "arma_antica"]], ["weapon_014", "armi", "Rivoltella a tamburo del Conte Aldobrandi, 1870", "Incisa, con lo stemma di famiglia.", 6000, ["arma", "arma_antica"]], ["weapon_015", "armi", "Carabina a leva del ranger del Texas, 1880", "Ottone e noce, con la stella incisa.", 7000, ["arma", "arma_antica"]], ["weapon_016", "armi", "Sciabola da ufficiale del Generale Morandi", "Con fodero in cuoio.", 3500, ["arma", "arma_antica"]], ["weapon_017", "armi", "Doppietta da caccia del Barone Ottolenghi", "Fatta a mano a Brescia, 1905.", 9000, ["arma", "arma_antica"]], ["weapon_018", "armi", "Balestra da torneo del Duca di Roccalta", "Legno intarsiato, XV secolo.", 12000, ["arma", "arma_antica"]], ["weapon_019", "armi", "Coppia di pistole da duello del Marchese di Valbruna", "Nel loro astuccio originale.", 18000, ["arma", "arma_antica"]], ["weapon_020", "armi", "Archibugio a ruota del Capitano Spinelli, 1600", "Calcio intarsiato in avorio.", 25000, ["arma", "arma_antica"]], ["odd_001", "stranezze", "Arnia con la regina e la sua famiglia", "Pronta a produrre miele dalla prossima stagione.", 450, ["stranezza"]], ["odd_002", "stranezze", "Bussola che non punta il nord", "Indica sempre la stessa casa a Lisbona.", 3000, ["stranezza"]], ["odd_003", "stranezze", "Bottiglia con un messaggio in una lingua sconosciuta", "Trovata a Lampedusa, sigillata con la cera.", 1200, ["stranezza"]], ["odd_004", "stranezze", "Specchio che riflette con due secondi di ritardo", "Nessuno sa spiegarlo.", 7000, ["stranezza"]], ["odd_005", "stranezze", "Carillon che suona una melodia mai scritta", "Il cilindro non ha punte.", 2500, ["stranezza"]], ["odd_006", "stranezze", "Frammento di meteorite che vibra", "Caldo al tatto anche d’inverno.", 9000, ["stranezza"]], ["odd_007", "stranezze", "Teschio di cristallo", "Si dice venga dal Messico, nessuno sa da quando.", 18000, ["stranezza"]], ["odd_008", "stranezze", "Uovo di drago fossile", "Ogni tanto è tiepido.", 25000, ["stranezza"]], ["odd_009", "stranezze", "Cubo metallico con simboli che si accendono", "Caduto in Nevada, 1958.", 40000, ["stranezza", "alieno"]], ["odd_010", "stranezze", "Casco di un pilota mai tornato", "Rimasto intatto, ma dentro c’è sabbia di un altro colore.", 6000, ["stranezza", "alieno"]], ["odd_011", "stranezze", "Ampolla di fuoco greco", "Non va mai aperta.", 5000, ["stranezza"]], ["odd_012", "stranezze", "Mappa di un’isola che non esiste", "Le coordinate cadono in mare aperto.", 3500, ["stranezza"]]];
 const NEWCAT_ICON = { animali:'zampa', armi:'pistola', stranezze:'disco' };
 for (const [img, cat, name, desc, est, tags] of NEWCAT_ITEMS) if (IMG[img]) CATALOG.push({ id:'c-' + img, img, cat, name, desc, est, tags, icon:NEWCAT_ICON[cat], art:{ t:'box' } });
@@ -2997,6 +2999,24 @@ if (CATALOG.some(i => i.cat === 'animali')) {
     { id:'armiere', name:'L’Armaiolo', city:'Brescia', rank:2, icon:'pistola', tags:['arma','arma_antica'] },
     { id:'occultista', name:'Lo Studioso dell’occulto', city:'Praga', rank:2, icon:'disco', tags:['stranezza','alieno'] },
     { id:'principe', name:'Il Principe del Golfo', city:'Dubai', rank:3, icon:'zampa', tags:['esotico','uccello','arma_antica'] }
+  );
+  /* 2/12: clienti per fascia. Bassa: telefoni, console, orologi da poco. Media: gente comune che chiede un po' di tutto e vuole l'affare
+     (orologi e gioielli "caduti dal camion"). Alta: i ricchi, che cercano l'introvabile, il proibito, il pezzo appartenuto a qualcuno. */
+  CLIENTS.push(
+    { id:'geometra', name:'Il Geometra', city:'Brescia', rank:2, icon:'cronografo', tags:['orologio','gioiello','oro','vino'], affare:true },
+    { id:'parrucchiera', name:'La Parrucchiera', city:'Bologna', rank:2, icon:'spilla', tags:['gioiello','borsa','perle','gatto'], affare:true },
+    { id:'tassista', name:'Il Tassista', city:'Roma', rank:2, icon:'cronografo', tags:['orologio','cronografo','cane','arma'], affare:true },
+    { id:'farmacista', name:'La Farmacista', city:'Verona', rank:3, icon:'catena', tags:['gioiello','diamante','borsa','arte'], affare:true },
+    { id:'imprenditore', name:'L’Imprenditore', city:'Treviso', rank:3, icon:'cronografo', tags:['orologio','rolex','vino','arma'], affare:true },
+    { id:'dentista', name:'Il Dentista', city:'Padova', rank:3, icon:'cronografo', tags:['orologio','cronografo','arte','esotico'], affare:true },
+    { id:'armatore', name:'L’Armatore', city:'Genova', rank:4, icon:'diamante', tags:['esotico','felino','subacqueo','rolex','arma_antica'], exact:.25 },
+    { id:'diva', name:'La Diva', city:'Los Angeles', rank:4, icon:'borsamano', tags:['hermes','diamante','cinema','esotico','gioiello'] },
+    { id:'calciatore', name:'Il Calciatore', city:'Madrid', rank:4, icon:'maglia', tags:['rolex','esotico','felino','calcio','diamante'] },
+    { id:'ereditiera', name:'L’Ereditiera', city:'Lugano', rank:4, icon:'catena', tags:['hermes','perle','arte','scimmia','gioiello'] },
+    { id:'magnate', name:'Il Magnate', city:'Hong Kong', rank:5, icon:'diamante', tags:['ufo','alieno','mito','arte','felino'] },
+    { id:'vedova', name:'La Vedova d’oro', city:'Montecarlo', rank:5, icon:'spilla', tags:['oro','antico','esotico','rock','gioiello'] },
+    { id:'segreto', name:'Il Collezionista segreto', city:'Zurigo', rank:5, icon:'disco', tags:['storia','cinema','romano','orologio','motori'] },
+    { id:'sceicco', name:'Lo Sceicco', city:'Doha', rank:5, icon:'zampa', tags:['esotico','felino','uccello','orologio','oro'] }
   );
 }
 
@@ -3139,6 +3159,25 @@ const VERS = {
     { s:'esemplari adulti', d:'Già adulti: meno richiesti dei cuccioli.', m:[.72, .88], only:/coppia/i, nod:/giovan|mesi|cucciol/i }, { s:'esemplare adulto', d:'Già adulto: meno richiesto di un cucciolo.', m:[.72, .88], no:/coppia|pesce/i, nod:/giovan|mesi|cucciol/i },
     { s:'linea da esposizione', d:'Da genitori premiati alle mostre.', m:[1.35, 1.7] } ]
 };
+/* 2/12: versioni "con una storia": stessa icona, ma appartenuto o usato da qualcuno di famoso (senza nomi). Per i clienti ricchi. */
+const CELEB = {
+  orologi:[ { s:'dal polso di un pilota', d:'Portato in gara per una stagione intera, con foto e certificato.', m:[4, 8] }, { s:'regalo di un capo di Stato', d:'Inciso sul fondello, con la lettera di accompagnamento.', m:[5, 10] } ],
+  gioielli:[ { s:'da una casa reale', d:'Dalla collezione privata di una famiglia reale in esilio.', m:[4, 9] }, { s:'portato a una notte degli Oscar', d:'Indossato sul tappeto rosso, con le foto della serata.', m:[3, 6] } ],
+  borse:[ { s:'dalla collezione di una diva', d:'Appartenuta a una diva del cinema, con documenti di provenienza.', m:[4, 8] } ],
+  moda:[ { s:'dal palco di un tour mondiale', d:'Usato sul palco in un tour mondiale, con foto e lettera dello staff.', m:[6, 12] }, { s:'dal guardaroba di un attore', d:'Dal guardaroba privato di un attore famoso.', m:[4, 8] } ],
+  tech:[ { s:'usato sul set di un film', d:'Comparso in un film di successo, con certificato della produzione.', m:[5, 12] } ],
+  tcg:[ { s:'del campione del mondo', d:'Dal mazzo del campione del mondo, firmata.', m:[4, 8], no:/busta|box|raccoglitore/i } ],
+  armi:[ { s:'da un film d’azione', d:'Usata in un film d’azione famoso, disattivata e certificata.', m:[4, 8] }, { s:'di un ex bodyguard', d:'Appartenuta alla guardia del corpo di un uomo potente. Meglio non chiedere.', m:[3, 5] } ],
+  vini:[ { s:'dalla cantina di un regista', d:'Dalla cantina privata di un grande regista, mai uscita prima.', m:[3, 6] } ],
+  arte:[ { s:'da una collezione nobiliare', d:'Esposta per decenni in un palazzo nobiliare.', m:[3, 6] } ],
+  animali:[ { s:'da un serraglio privato', d:'Da un serraglio privato chiuso dopo un’indagine. Niente domande.', m:[2.5, 4] } ],
+  curiosita:[ { s:'dalla casa di un illusionista', d:'Dalla casa-museo di un illusionista famoso.', m:[4, 8] } ],
+  penne:[ { s:'con cui fu firmato un trattato', d:'Usata per firmare un trattato internazionale, con documenti.', m:[5, 10] } ],
+  monete:[ { s:'da una collezione reale', d:'Dalla collezione di una casa reale, con il cartellino d’epoca.', m:[2.5, 4] } ],
+  antichita:[ { s:'da una collezione reale', d:'Dalla collezione di una casa reale, con il cartellino d’epoca.', m:[2.5, 4] } ],
+  carte:[ { s:'da un archivio di Stato', d:'Uscito da un archivio di Stato. Come, non si sa.', m:[3, 5] } ]
+};
+for (const k in CELEB) CELEB[k].forEach(v => { v.cel = 1; (VERS[k] = VERS[k] || []).push(v); });
 {
   // dado fisso per pezzo: le versioni restano le stesse in ogni partita e nei salvataggi
   const seeded = str => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
@@ -3148,7 +3187,7 @@ const VERS = {
   for (const it of CATALOG) {
     const T = VERS[it.cat]; if (!T || it.set || it.box || !it.est || unique(it)) continue;
     const ok = T.filter(v => (!v.only || v.only.test(it.name)) && (!v.no || !v.no.test(it.name)) && (!v.nod || !v.nod.test(it.desc || '')) && !it.name.toLowerCase().includes(v.s.split(' ')[0].toLowerCase()));
-    const r = seeded(it.id), pick = ok.slice().sort(() => r() - .5).slice(0, 3);
+    const r = seeded(it.id), mix = ok.slice().sort(() => r() - .5), cel = mix.find(v => v.cel), pick = [...(cel ? [cel] : []), ...mix.filter(v => !v.cel).slice(0, 3)];   // 3 versioni normali + una con una storia
     for (const v of pick) {
       const k = v.m[0] + (v.m[1] - v.m[0]) * r(), est = Math.max(10, Math.round(it.est * k / 10) * 10);
       add.push(Object.assign({}, it, { id:it.id + '~' + VERS[it.cat].indexOf(v), fam:it.id, name:it.name + ', ' + v.s, desc:(/usat|mai |nuov|consumat|graff|perfett|integr|funzion|pulit|intatt|sigillat/i.test(first(it.desc)) ? v.d : first(it.desc) + ' ' + v.d).trim(), est }));
@@ -3474,13 +3513,13 @@ const rankIdx = (l = G.lvl) => bandOf(l);
 const rank = () => rankIdx() + 1;
 const rankName = (i = rankIdx()) => CFG.ranks[i].name;
 const lvFloor = l => l >= 20 ? bandOf(l) * 20 : 1;
-const lvCost = (l = G.lvl) => CFG.lv.cost[bandOf(l)];
+const lvCost = (l = G.lvl) => 1;
 // dopo una caduta, fino al vecchio record ogni consegna conta doppio
 const boosted = () => (G.falls || 0) > 0 && (G.best || 0) > G.lvl;
 // per passare alla categoria dopo servono consegne e valore; se l'hai già superata una volta ne basta metà
 const gateFor = b => { const f = (G.best || 0) >= (b + 1) * 20 ? 0.5 : 1; return { del:Math.ceil(CFG.lv.gateDel[b] * f), val:r100(CFG.lv.gateVal[b] * f) }; };
-const gateOk = b => { const g = gateFor(b); return (G.bd || 0) >= g.del && (G.bv || 0) >= g.val; };
-const lvPoints = (budget, b = rankIdx()) => Math.min(5, Math.max(1, 2 * budget / CFG.lv.S[b]));
+const gateOk = b => true;   // 2/12: niente blocco a fine fascia, il minimo di consegne è già nel tetto per consegna
+const lvPoints = (budget, b = rankIdx()) => Math.min(CFG.lv.maxDel, budget / CFG.lv.step[b]);   // livelli guadagnati con un incarico
 function lvGain(pts, val) {
   const before = G.lvl;
   G.bd = (G.bd || 0) + 1; G.bv = (G.bv || 0) + val;
@@ -3762,7 +3801,7 @@ const tagName = tag => { const b = tagBase(tag); return b.startsWith('id:') ? BY
 const tagLabel = tag => { const b = tagBase(tag), m = tagMin(tag); return (b.startsWith('id:') ? BY_ID[b.slice(3)].name : TAGS[b]) + (m ? ` · da ${eur(m)} in su` : ''); };
 const tagIcon = tag0 => { const tag = tagBase(tag0); if (tag.startsWith('id:')) return BY_ID[tag.slice(3)].icon; const it = CATALOG.find(i => !i.set && i.tags.includes(tag)); return it ? it.icon : 'coperto'; };
 function fillBoard() {
-  const avail = CLIENTS.filter(c => c.rank <= rank() && !coldLeft(c.id) && !G.board.some(o => o.clientId === c.id) && !G.incs.some(i => i.clientId === c.id));
+  const avail = CLIENTS.filter(c => c.rank === rank() /* 2/12: salendo i clienti cambiano */ && !coldLeft(c.id) && !G.board.some(o => o.clientId === c.id) && !G.incs.some(i => i.clientId === c.id));
   while (G.board.length < CFG.offersOnBoard && avail.length) {
     // i clienti di rango più alto escono più spesso quando li hai sbloccati
     const wts = avail.map(c => 1 + c.rank); let r = rnd() * wts.reduce((a, b) => a + b, 0), k = 0;
@@ -3777,7 +3816,7 @@ function fillBoard() {
 function makeOffer(c) {
   const maxEst = CFG.ranks[c.rank - 1].maxEst, minEst = CFG.ranks[c.rank - 1].minEst;
   const bossRoll = rnd(), bi = Math.min(rankIdx(), 4), boss = bossRoll < CFG.boss.padrinoP[bi] ? 'padrino' : bossRoll < CFG.boss.padrinoP[bi] + CFG.boss.grossoP[bi] ? 'grosso' : null;
-  const exactRoll = rnd(), tagRoll = rnd(), naive = !boss && rnd() < CFG.naiveP, bf = (naive ? U(CFG.naiveBudget) : U(CFG.budgetFactor)) * (boss ? CFG.boss.pay[boss] : 1); // ogni tanto uno che non se ne intende: budget largo
+  const exactRoll = rnd(), tagRoll = rnd(), naive = !boss && rnd() < CFG.naiveP, bf = (naive ? U(CFG.naiveBudget) : U(CFG.budgetFactor)) * (boss ? CFG.boss.pay[boss] : 1) * (c.affare && !boss && !naive ? 0.9 : 1);   // i clienti medi cercano l'affare: margine più stretto // ogni tanto uno che non se ne intende: budget largo
   if (c.exact && exactRoll < c.exact) {
     const pool = CATALOG.filter(it => !it.set && !it.fam && it.est <= maxEst && it.est >= minEst && it.tags.some(t => c.tags.includes(t)));
     if (pool.length) { const it = pool[Math.floor(tagRoll * pool.length)]; return { id:uid('o'), clientId:c.id, tag:'id:' + it.id, budget:Math.max(150, r10(it.est * (bf + 0.05))), naive, boss, from:c.id }; }
@@ -4091,7 +4130,7 @@ const A = {
     const fast = pf <= 0.25, late = pf >= 0.75;
     // Padrino e Pezzo grosso soddisfatti: un regalo e una spinta in più (le persone giuste ora sanno chi sei)
     const gift = inc.boss ? r10(inc.budget * CFG.boss.gift[inc.boss]) : 0; G.personal += gift;
-    const pts = G.debt > 0 || caught ? 0 : Math.max(0, lvPoints(inc.budget) + (avanzo >= inc.budget * CFG.repBonusMargin ? 1 : 0) + (fast ? 1 : 0) - (late ? 2 : 0) + (inc.boss ? CFG.boss.bonusPts[inc.boss] : 0));
+    const pts = G.debt > 0 || caught ? 0 : Math.max(0, Math.min(CFG.lv.maxDel, lvPoints(inc.budget) + (avanzo >= inc.budget * CFG.repBonusMargin ? .4 : 0) + (fast ? .4 : 0)) - (late ? .8 : 0) + (inc.boss ? CFG.boss.bonusPts[inc.boss] : 0));
     const gain = pts ? lvGain(pts, inc.budget) : 0; G.stats.delivered++;
     G.summary = { inc, itemId:e.itemId, itemCost:e.cost, fromStock:e.mine || e.incId !== inc.id, others:G.bunker.filter(b => b.incId === inc.id).map(b => ({ itemId:b.itemId, mine:b.mine })), avanzo, gain, from, to:G.lvl, pts, boost, gate:atGate(), fast, late, rankUp: rankIdx() > before ? rankIdx() : null };
     G.summary.boss = inc.boss || null; G.summary.gift = gift;
@@ -5029,7 +5068,11 @@ const TR_OF = { collezionista:['pignolo', 'entusiasta', 'diffidente'], contessa:
   ragazzo:['sbrigativo', 'entusiasta', 'affarista'], fumettaro:['entusiasta', 'pignolo', 'sbrigativo'], stilista:['entusiasta', 'sbrigativo', 'affarista'],
   sommelier:['pignolo', 'affarista', 'entusiasta'], gallerista:['altezzosa', 'entusiasta', 'diffidente'], gattara:['nonnina', 'dolce', 'entusiasta'],
   allevatore:['sbrigativo', 'affarista', 'diffidente'], armiere:['sbrigativo', 'diffidente', 'affarista'], occultista:['diffidente', 'entusiasta', 'pignolo'],
-  principe:['affarista', 'sbrigativo', 'diffidente'] };
+  principe:['affarista', 'sbrigativo', 'diffidente'],
+  geometra:['affarista', 'pignolo', 'diffidente'], parrucchiera:['dolce', 'entusiasta', 'diffidente'], tassista:['sbrigativo', 'affarista', 'entusiasta'],
+  farmacista:['diffidente', 'dolce', 'altezzosa'], imprenditore:['affarista', 'sbrigativo', 'pignolo'], dentista:['pignolo', 'entusiasta', 'affarista'],
+  armatore:['affarista', 'sbrigativo', 'diffidente'], diva:['altezzosa', 'entusiasta', 'dolce'], calciatore:['entusiasta', 'sbrigativo', 'affarista'], ereditiera:['altezzosa', 'dolce', 'diffidente'],
+  magnate:['affarista', 'diffidente', 'sbrigativo'], vedova:['altezzosa', 'nonnina', 'diffidente'], segreto:['pignolo', 'diffidente', 'entusiasta'], sceicco:['sbrigativo', 'affarista', 'entusiasta'] };
 // categoria del gioco → gruppo di frasi
 const TR_TIPO = { monete:'antico', antichita:'antico', carte:'antico', penne:'antico', leggende:'strano', curiosita:'strano', stranezze:'strano', borse:'moda' };
 const TR_GROUPS = [['monete', 'antichita', 'carte', 'penne', 'leggende', 'arte'], ['orologi', 'gioielli', 'borse', 'moda', 'vini', 'penne'], ['tech', 'tcg', 'memorabilia', 'curiosita', 'stranezze'], ['animali'], ['armi']];
@@ -5081,7 +5124,7 @@ function trApply() {
   const back = inc.cash - cash;
   removeEntry(e.uid); G.personal += cash - S.cost; G.stats.delivered++;
   if (swapIt) G.bunker.push({ uid:uid('b'), itemId:swapIt.id, cost:r10(S.swap), mine:true, incId:null, day:G.day, listed:false, fake:false, appraised:null });
-  const pts = G.debt > 0 ? 0 : Math.max(.5, lvPoints(inc.budget) / 2), gain = pts ? lvGain(pts, cash) : 0;
+  const pts = G.debt > 0 ? 0 : Math.max(.1, lvPoints(inc.budget) / 2), gain = pts ? lvGain(pts, cash) : 0;
   G.incs = G.incs.filter(i => i !== inc); G.act = G.incs[0] ? G.incs[0].id : null;
   note(`Trattativa chiusa con ${c.name}: ${nm(e.itemId)} per ${eur(cash)}${swapIt ? ` più ${nm(swapIt.id)}` : ''}${back > 0 ? ` (gli restituisci ${eur(back)})` : ''}`);
   Object.assign(T, { cash, back, gain, swapIt: swapIt && swapIt.id, paid: S.paid });
@@ -5399,8 +5442,8 @@ const HELP = [
     ['Mystery box', 'Pezzi a sorpresa a un prezzo che cambia ogni volta. Di solito vale un po’ più o un po’ meno di quanto la paghi. Ogni tanto, a caso, c’è il colpo (2-3 volte il prezzo) o la truffa (con dei falsi): la truffa ti costa meno di quanto ti dà il colpo.'],
     ['Mercato della settimana', 'Per qualche giorno certe cose valgono di più, altre di meno.']]],
   ['Soldi e livello', [
-    ['Livello', 'Sali solo consegnando ai clienti. Valgono di più i budget grandi, un bell’avanzo e la consegna veloce; consegnare all’ultimo vale meno. Ogni 20 livelli si aprono nuove sale e nuovi clienti.'],
-    ['Cambio fascia', 'Al 19, 39, 59 e 79 ti fermi finché non hai fatto abbastanza consegne e consegnato abbastanza valore in quella fascia.'],
+    ['Livello', 'Sali consegnando ai clienti: conta quanto valgono gli incarichi. In ogni fascia un livello costa una cifra fissa di incarichi consegnati (350 €, 2.300 €, 7.000 €, 21.000 €, 75.000 €). Un bell’avanzo e la consegna veloce danno un po’ di più, consegnare all’ultimo meno.'],
+    ['Cambio fascia', 'Una consegna ti fa salire al massimo di 2 livelli e mezzo: per attraversare una fascia servono almeno 8 consegne. Ogni 20 livelli cambiano sale e clienti: quelli di prima non ti chiamano più, arrivano clienti della tua fascia.'],
     ['Debito', 'Se spendi più di quello che hai vai in rosso. Lo ripaghi da Conti, nel bunker.'],
     ['Caduta', 'Rinunciare o far scadere un cliente ti fa scendere di 2, un falso consegnato di 1. Dopo una caduta ogni consegna vale doppio fino al tuo record.'],
     ['Fama', 'Quello che vendi nelle tue aste fa nascere richieste del tuo stile.'],
@@ -5476,15 +5519,11 @@ function lvPanel() {
   const fill = Math.min(100, (G.lvl - lo + frac) / span * 100);
   const rec = boosted() && G.best <= hi ? Math.min(100, (G.best - lo + 0.5) / span * 100) : null;
   let line = '';
-  if (b < 4) {
-    const g = gateFor(b), dOk = G.bd >= g.del, vOk = G.bv >= g.val, half = g.del < CFG.lv.gateDel[b];
-    const need = [dOk ? '' : `${g.del - G.bd} ${g.del - G.bd === 1 ? 'consegna' : 'consegne'}`, vOk ? '' : `${eur(g.val - G.bv)} di valore consegnato`].filter(Boolean).join(' e ');
-    line = `<p class="${atGate() ? '' : 'note'}" style="margin:8px 0 0">${atGate() ? `<b>Sei in cima ai ${plur(b)}.</b> Per passare ai ${plur(b + 1)} ti mancano ${need}.` : (dOk && vOk ? `Per passare ai ${plur(b + 1)} (livello ${(b + 1) * 20}) consegne e valore ci sono già: ora ti basta continuare a consegnare fino al livello ${hi}.` : `Per passare ai ${plur(b + 1)} (livello ${(b + 1) * 20}), oltre ad arrivare al ${hi}, in questa fascia servono ${g.del} consegne e ${eur(g.val)} di valore consegnato${half ? ' (metà: la conosci già)' : ''}.`)}
-      <span style="display:block;margin-top:4px"><span class="${dOk ? 'c-go' : ''}">${dOk ? `Consegne ${G.bd}, ne bastavano ${g.del}` : `Consegne ${G.bd} di ${g.del}`}</span> · <span class="${vOk ? 'c-go' : ''}">${vOk ? `Valore ${eur(G.bv)}, ne bastavano ${eur(g.val)}` : `Valore ${eur(G.bv)} di ${eur(g.val)}`}</span></span></p>`;
-  }
+  line = `<p class="note" style="margin:8px 0 0">In questa fascia ogni livello vale <b>${eur(CFG.lv.step[b])}</b> di incarichi consegnati. Una consegna ti fa salire al massimo di ${String(CFG.lv.maxDel).replace('.', ',')} livelli: per cambiare fascia servono almeno 8 consegne.</p>`;
+
   return `<div class="card lvpanel" style="${lvStyle()}">
     <div class="lvhead">${lvBadge(G.lvl, 'big')}<div><div class="eyebrow">Il tuo livello</div><b class="lvname">${esc(rankName())}</b>
-      <div class="note">${G.lvl >= 99 ? 'Livello massimo' : `Verso il livello ${G.lvl + 1}: ${Math.round(frac * 100)}% · più vale l’incarico, più sali`}</div></div></div>
+      <div class="note">${G.lvl >= 99 ? 'Livello massimo' : `Verso il livello ${G.lvl + 1}: mancano <b>${eur(Math.max(10, r10((1 - frac) * CFG.lv.step[b])))}</b> di incarichi consegnati`}</div></div></div>
     <div class="lvbar"><i style="width:${fill}%"></i>${rec != null ? `<s style="left:${rec}%" title="Il tuo record"></s>` : ''}<span>${pad2(lo)}</span><span>${pad2(hi)}</span></div>
     ${boosted() ? `<p style="margin:8px 0 0"><b class="lvx">Esperienza ×2</b> fino al livello ${G.best}, il tuo record: ogni consegna ti fa salire il doppio.</p>` : ''}
     ${line}
