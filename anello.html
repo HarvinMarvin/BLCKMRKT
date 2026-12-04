@@ -547,10 +547,10 @@ function recap() {
       ${night.dreamLost ? `<span></span><div>Pezzo da sogno<small>se l’è preso ${esc(night.dreamLost)}</small></div><span class="v" style="color:var(--muted)">perso</span>` : ''}
       <span></span><div>Rivendita dei pezzi<small>${(night.got2 || []).length} pezzi, veri al 90% della stima</small></div><span class="v" style="color:var(--go)">+${eur(r)}</span>
       <span></span><div><b>Cassa a fine manche</b></div><span class="v"><b>${eur(prog.cash)}</b></span>
-      ${fin ? '' : `<span></span><div><b>Riparti da</b><small>la cassa dell’inizio${keep ? ' più quello che ti ha reso il pezzo da sogno' : ''}: il guadagno della manche non vale</small></div><span class="v" style="color:var(--gold)"><b>${eur(night.cash0 + keep)}</b></span>`}</div>
+      ${fin ? '' : `<span></span><div><b>Riparti da</b><small>la cassa di fine manche: perdi solo il premio dell’obiettivo, quello che hai comprato e rivenduto resta tuo</small></div><span class="v" style="color:var(--gold)"><b>${eur(prog.cash)}</b></span>`}</div>
     <button id="nx">${!fin ? 'Riprova la manche' : lastNight ? (lastLevel ? 'Hai finito tutti i livelli: ricomincia' : `Passa al ${esc(LEVELS[prog.level + 1].name)}`) : 'Prossimo obiettivo'}</button>`);
   $('nx').onclick = () => { closeCard();
-    if (!fin) { prog.cash = night.cash0 + keep; prog.manche++; }
+    if (!fin) { prog.manche++; }   // 2/12: obiettivo mancato = perdi solo premio e stelle, non i guadagni della manche
     else { prog.manche = 1;
       if (!lastNight) prog.night++;
       else if (!lastLevel) { prog.level++; prog.night = 0; prog.cash += LEVELS[prog.level].cash; prog.dream = null; if (LEVELS[prog.level].first) hist.length = 0; }
@@ -559,8 +559,8 @@ function recap() {
 }
 function fail() {
   phase = 'recap';
-  card(`<h2 style="color:var(--risk)">Obiettivo mancato</h2><p>${esc(OB().text)}: i lotti sono finiti. Rigiochi la serata con la cassa che avevi all’inizio (${eur(night.cash0)}).</p><button id="rt">Riprova la serata</button>`);
-  $('rt').onclick = () => { closeCard(); prog.cash = night.cash0; nightIntro(); };
+  card(`<h2 style="color:var(--risk)">Obiettivo mancato</h2><p>${esc(OB().text)}: i lotti sono finiti. Perdi solo il premio: rigiochi la serata con la cassa che hai ora (${eur(prog.cash)}).</p><button id="rt">Riprova la serata</button>`);
+  $('rt').onclick = () => { closeCard(); nightIntro(); };
 }
 const mix = (a, b, m) => a.map((v, i) => Math.round(v + (b[i] - v) * m));
 
