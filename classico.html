@@ -5239,7 +5239,15 @@ Object.assign(A, {
     const it = BY_ID[e.itemId], paid = e.mine || e.incId !== inc.id ? e.cost || 0 : 0;
     const sc = { ch:T.ch, value:Math.max(10, trVal(e)), paid, budget:inc.cash, req:esc(trReq(inc)), item:esc(/^.[A-Z]/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1)),
       cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim:trSim(e.itemId, inc) };
-    T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.trust = Math.max(0, Math.min(10, T.S.trust + (sc.sim - .5) * 3)); T.S.tgt = T.S.X;   // un pezzo vicino lo ben dispone da subito T.phase = 'talk'; openSheet('tratta');
+    T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.trust = Math.max(0, Math.min(10, T.S.trust + (sc.sim - .5) * 3)); T.S.tgt = T.S.X; T.phase = 'talk'; openSheet('tratta');   // un pezzo vicino lo ben dispone da subito
+  },
+  // 4/12: un pezzo simile appena comprato in asta si propone subito, senza aspettare di tornare al covo (intanto il cliente potrebbe andarsene)
+  trNow(u, id) {
+    const inc = incOf(id); if (!inc || inc.boss) return;
+    if (inc.trBan > G.day) return toast('Per oggi non vuole sentirne parlare: riprova domani');
+    if (!trCands(inc).some(e => e.uid === u)) return toast('Questo pezzo non puoi proporglielo');
+    G.act = inc.id; G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
+    A.trPick(u);
   },
   trBack() { const T = G.ui.tr; if (T && T.S && !T.S.round) { T.u = null; T.S = null; T.phase = 'pick'; openSheet('tratta'); } },
   // il prezzo che dici: lo alzi e lo abbassi come vuoi, da sopra la sua offerta fino al suo budget
@@ -6082,6 +6090,7 @@ function vResult() {
   const R = G.result, it = BY_ID[R.lot.itemId], left = lotsLeft(), won = R.kind === 'won';
   // se il pezzo è stato rifiutato perché falso (o non c'è più), niente tasto Consegna a vuoto
   const ent = won && G.bunker.find(x => x.uid === R.entry), fitInc = ent && ent.appraised !== 'falso' ? G.incs.find(i => matches(it.id, i)) : null, fit = !!fitInc;
+  const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .5 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
   return `<section class="lot">${plate(it.id, R.lot.uid, R.lot.n, '', sessColor(R.lot), R.lot.appraised, won)}
     <div class="info">
       <div><span class="stampbig ${won ? 'green' : 'grey'} slam">${won ? (R.via === 'trattativa' ? 'Ricomprato' : 'Aggiudicato') : 'Perso'}</span></div>
@@ -6089,9 +6098,10 @@ function vResult() {
       <p class="desc">${won ? `È nel tuo bunker, pagato ${R.mine ? 'con i soldi tuoi' : 'col budget del cliente'}.${it.set ? ` Dentro: ${it.set.map(id => esc(BY_ID[id].name)).join(' · ')}. Puoi separare i pezzi e venderli uno per uno.` : ''}` : 'Il lotto è andato. I soldi sono rimasti dove erano.'}${won && R.via === 'trattativa' ? ` Il rivale l’aveva pagato ${eur(R.paidByRival)}.` : ''}</p>
       <dl class="ask">${won ? `<div><dt>Hai pagato</dt><dd>${eur(R.price)}</dd></div><div><dt>Valore stimato</dt><dd>${eur(it.est)}</dd></div>` : `<div><dt>Pagato dal rivale</dt><dd>${eur(R.paidByRival)}</dd></div><div><dt>Hai speso</dt><dd>${eur(0)}</dd></div>`}<div><dt>${wLabel()}</dt><dd class="c-${wKind()}">${eur(W())}</dd></div></dl>
       ${fit ? `<div class="card" style="border-color:var(--gold)"><b class="c-gold">È il pezzo per ${esc(incName(fitInc))}.</b> <span class="muted">Se consegni ora ti tieni ${eur(fitInc.cash)}. Puoi anche cercare altri affari prima.</span></div>` : ''}
+      ${simInc ? `<div class="card" style="border-color:var(--gold)"><b class="c-gold">È simile a quello che chiede ${esc(incName(simInc))}.</b> <span class="muted">Proponiglielo adesso, prima che perda la pazienza.</span></div>` : ''}
       <div class="dock"><div class="row">
         ${left > 0 ? '<button class="btn btn-gold" data-act="next">Prossimo lotto</button>' : '<button class="btn btn-gold" data-act="leave">Torna alla mappa</button>'}
-        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}</div></div>
+        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}${simInc ? `<button class="btn btn-go" data-act="trNow" data-u="${R.entry}" data-id="${simInc.id}">Proponiglielo</button>` : ''}</div></div>
       <div class="under">${left > 0 ? `<button class="link" data-act="askLeave">Esci dalla sala</button>` : '<span class="note">Era l’ultimo lotto di questa seduta.</span>'}</div>
     </div></section>`;
 }
@@ -6373,6 +6383,7 @@ document.addEventListener('click', e => {
     case 'deliver': return A.deliver(d.u);
     case 'trOpen': return A.trOpen(d.id);
     case 'trPick': return A.trPick(d.u);
+    case 'trNow': return A.trNow(d.u, d.id);
     case 'trBack': return A.trBack();
     case 'trTakeH': return A.trTakeH();
     case 'trPx': return A.trPx(+d.d);
