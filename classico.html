@@ -3649,7 +3649,7 @@ function collect() {
   fall();
 }
 /* Padrino e Pezzo grosso: pagano tanto ma non perdonano (falso, rinuncia, troppa attesa) */
-const soffValid = () => !!(G.inc && G.intel.soffiata && G.intel.soffiata.incId === G.inc.id && (G.intel.soffiata.gen || 0) === (G.sessGen || 0));
+const soffValid = () => !!(G.inc && G.intel.soffiata && G.intel.soffiata.incId === G.inc.id && (G.intel.soffiata.gen || 0) === (G.sessGen || 0) && G.intel.soffiata.day === G.day);   // 4/12: vale per oggi; dopo la notte si paga di nuovo
 function bossFail(why, itemId) {
   const inc = G.inc, c = clientOf(inc.clientId), kind = inc.boss, owed = inc.budget - inc.cash;
   const cause = why === 'falso' ? `gli hai consegnato un falso (${nm(itemId)})` : why === 'rinuncia' ? 'hai rinunciato al suo incarico' : 'l’hai fatto aspettare troppo';
@@ -4338,7 +4338,7 @@ const A = {
       if (soffValid()) return openSheet('soffiata');
       payInfo(cost);
       const cities = CITIES.filter(c => c.rank <= rank() && G.sessions[c.id].open && G.sessions[c.id].lots.slice(G.sessions[c.id].idx).some(l => matches(l.itemId, G.inc))).map(c => c.id);
-      G.intel.soffiata = { cities, incId:G.inc.id, gen:G.sessGen || 0 };
+      G.intel.soffiata = { cities, incId:G.inc.id, gen:G.sessGen || 0, day:G.day };
       openSheet('soffiata');
     } else if (kind === 'commesso') {
       const c = cityOf(cityId); if (!c || c.rank > rank() || !G.sessions[cityId].open) return;
@@ -6237,7 +6237,7 @@ function openSheet(kind, arg) {
   else if (kind === 'soffiata') { const s = G.intel.soffiata.cities;
     html = `<div class="eyebrow">La soffiata</div><h2>${s.length ? 'Ecco dove cercare' : 'Oggi non c’è da nessuna parte'}</h2>
       <p class="desc">${s.length ? `Un pezzo per il tuo incarico è in catalogo a: <b class="c-go">${s.map(id => cityOf(id).name).join(', ')}</b>. Sulla mappa le trovi segnate in verde.` : 'Nessuna sala aperta lo ha oggi. Lascia passare qualche giorno o prova a fidarti delle probabilità.'}</p>
-      <div class="incacts"><button class="btn ${s.length ? 'btn-ghost' : 'btn-gold'}" data-act="soffWait">Passa la notte · giorno ${G.day + 1}</button><button class="btn btn-ghost" data-act="close">Chiudi</button></div>`; }
+      <div class="incacts">${s.slice(0, 3).map(id => `<button class="btn btn-gold" data-act="soffGo" data-city="${id}">Vai a ${esc(cityOf(id).name)}</button>`).join('')}<button class="btn ${s.length ? 'btn-ghost' : 'btn-gold'}" data-act="soffWait">Passa la notte · giorno ${G.day + 1}</button><button class="btn btn-ghost" data-act="close">Chiudi</button></div>`; }
   else if (kind === 'catalog') { const s = G.sessions[arg];
     html = `<div class="eyebrow">Il commesso · ${cityOf(arg).name}</div><h2>${s.lots.length - s.idx} lotti in catalogo</h2><ul class="items">${s.lots.slice(s.idx).map(l => `<li><div class="ic-w ${G.incs.some(i => matches(l.itemId, i)) ? 'gold' : ''}">${ic(iconOf(l.itemId))}</div><span>${esc(BY_ID[l.itemId].name)}</span><span class="vl">${eur(BY_ID[l.itemId].est)}</span></li>`).join('')}</ul>
       <p class="note">Il catalogo resta visibile sulla scheda della città fino alla tua visita.</p><button class="btn btn-ghost" data-act="close">Chiudi</button>`; }
@@ -6392,6 +6392,7 @@ document.addEventListener('click', e => {
     case 'trEv': return A.trEv(d.v);
     case 'trQuit': return A.trQuit();
     case 'soffWait': closeSheet(); return A.wait();
+    case 'soffGo': closeSheet(); if (G.state !== 'HUB') return; G.view = 'aste'; G.ui.sel = null; window.scrollTo(0, 0); return A.sel(d.city);   // 4/12: dalla soffiata dritto alla sala
     case 'trDeal': return A.trDeal(d.v === '1');
     case 'trEnd': return A.trEnd();
     case 'pitchGo': return A.pitchGo();
