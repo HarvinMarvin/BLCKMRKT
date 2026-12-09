@@ -6091,6 +6091,8 @@ function vResult() {
   // se il pezzo è stato rifiutato perché falso (o non c'è più), niente tasto Consegna a vuoto
   const ent = won && G.bunker.find(x => x.uid === R.entry), fitInc = ent && ent.appraised !== 'falso' ? G.incs.find(i => matches(it.id, i)) : null, fit = !!fitInc;
   const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .8 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
+  // 9/12: col pallino rosso puoi giocarti il tutto per tutto con un altro articolo (paga meno e può dire di no)
+  const tryInc = ent && !fit && !simInc && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && patOf(i) >= .85 && trSim(it.id, i) > 0 && trCands(i).some(e => e.uid === ent.uid)) : null;
   return `<section class="lot">${plate(it.id, R.lot.uid, R.lot.n, '', sessColor(R.lot), R.lot.appraised, won)}
     <div class="info">
       <div><span class="stampbig ${won ? 'green' : 'grey'} slam">${won ? (R.via === 'trattativa' ? 'Ricomprato' : 'Aggiudicato') : 'Perso'}</span></div>
@@ -6099,9 +6101,10 @@ function vResult() {
       <dl class="ask">${won ? `<div><dt>Hai pagato</dt><dd>${eur(R.price)}</dd></div><div><dt>Valore stimato</dt><dd>${eur(it.est)}</dd></div>` : `<div><dt>Pagato dal rivale</dt><dd>${eur(R.paidByRival)}</dd></div><div><dt>Hai speso</dt><dd>${eur(0)}</dd></div>`}<div><dt>${wLabel()}</dt><dd class="c-${wKind()}">${eur(W())}</dd></div></dl>
       ${fit ? `<div class="card" style="border-color:var(--gold)"><b class="c-gold">È il pezzo per ${esc(incName(fitInc))}.</b> <span class="muted">Se consegni ora ti tieni ${eur(fitInc.cash)}. Puoi anche cercare altri affari prima.</span></div>` : ''}
       ${simInc ? `<div class="card" style="border-color:var(--gold)"><b class="c-gold">È simile a quello che chiede ${esc(incName(simInc))}.</b> <span class="muted">Proponiglielo adesso, prima che perda la pazienza.</span></div>` : ''}
+      ${tryInc ? `<div class="card" style="border-color:var(--risk)"><b class="c-risk">Non è quello che chiede ${esc(incName(tryInc))}, ma sta per andarsene.</b> <span class="muted">Puoi tentare: per un altro articolo paga meno e può dirti di no.</span></div>` : ''}
       <div class="dock"><div class="row">
         ${left > 0 ? '<button class="btn btn-gold" data-act="next">Prossimo lotto</button>' : '<button class="btn btn-gold" data-act="leave">Torna alla mappa</button>'}
-        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}${simInc ? `<button class="btn btn-go" data-act="trNow" data-u="${R.entry}" data-id="${simInc.id}">Proponiglielo</button>` : ''}</div></div>
+        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}${simInc ? `<button class="btn btn-go" data-act="trNow" data-u="${R.entry}" data-id="${simInc.id}">Proponiglielo</button>` : ''}${tryInc ? `<button class="btn btn-go" data-act="trNow" data-u="${R.entry}" data-id="${tryInc.id}">Tentalo</button>` : ''}</div></div>
       <div class="under">${left > 0 ? `<button class="link" data-act="askLeave">Esci dalla sala</button>` : '<span class="note">Era l’ultimo lotto di questa seduta.</span>'}</div>
     </div></section>`;
 }
