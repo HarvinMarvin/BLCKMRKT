@@ -5989,7 +5989,7 @@ function paySwitch(fit) {
   if (!G.inc) return '';
   const p = payer();
   const who = G.incs.length > 1 ? esc(incName(G.inc)) : 'il cliente';
-  const lt = !fit && curLot(), simHint = lt && !G.inc.boss && trSim(lt.itemId, G.inc) >= .5 ? ' Però è simile a quello che vuole: se lo compri puoi proporglielo con «Proponi un pezzo».' : '';
+  const lt = !fit && curLot(), simHint = lt && !G.inc.boss && trSim(lt.itemId, G.inc) >= .8 ? ' Però è simile a quello che vuole: se lo compri puoi proporglielo con «Proponi un pezzo».' : '';
   const note = p === 'mio' ? `Resta tuo. Paghi coi tuoi soldi; se non bastano, il resto lo prendi dal budget del cliente${fit ? '' : ' (a tuo rischio)'}.${simHint}`
     : (fit ? `Lo paghi col budget di ${who}: è il pezzo da consegnare.` : `Attenzione: ${who} non l’ha chiesto. Pagandolo col suo budget, il costo esce dal tuo avanzo; il pezzo resta nel tuo bunker.${simHint}`);
   return `<div class="paysw${G.incs.length > 1 ? ' multi' : ''}" role="group" aria-label="Per chi compri">
@@ -6014,7 +6014,7 @@ function vLot() {
   const split = payer() === 'mio' && G.inc, nb = G.incs.length > 1 ? ' ' + incNum(G.inc) : '';
   const ticks = split ? [[G.personal, ' mine', 'tuoi'], [w, '', '+ budget' + nb]] : [[w, mine, payer() === 'budget' ? 'budget' : 'tuoi']];
   const tk = ticks.filter(t => inR(t[0])).map(t => ({ p:pct(t[0]), c:t[1], l:t[2] })), cashP = tk.length ? tk[tk.length - 1].p : null;
-  const fitAll = incsFor(it.id), simFor = fitAll.length ? null : G.incs.find(i => !i.boss && trSim(it.id, i) >= .5);   // 2/12: non è quello che chiede, ma ci va vicino
+  const fitAll = incsFor(it.id), simFor = fitAll.length ? null : G.incs.find(i => !i.boss && trSim(it.id, i) >= .8);   // 2/12: non è quello che chiede, ma ci va vicino
   const cheapFor = fitAll.length ? null : G.incs.find(i => tooCheap(it.id, i)), risky = fitAll.length > 0 && fitAll.every(i => sneaky(it.id, i));
   // richieste dei compratori nel bunker che questo pezzo soddisfa (oltre agli incarichi dei clienti)
   const wantsHere = it.set ? [] : (G.wants || []).filter(w => wantFits(w, it.id)).sort((a, b) => b.f - a.f);
@@ -6090,7 +6090,7 @@ function vResult() {
   const R = G.result, it = BY_ID[R.lot.itemId], left = lotsLeft(), won = R.kind === 'won';
   // se il pezzo è stato rifiutato perché falso (o non c'è più), niente tasto Consegna a vuoto
   const ent = won && G.bunker.find(x => x.uid === R.entry), fitInc = ent && ent.appraised !== 'falso' ? G.incs.find(i => matches(it.id, i)) : null, fit = !!fitInc;
-  const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .5 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
+  const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .8 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
   return `<section class="lot">${plate(it.id, R.lot.uid, R.lot.n, '', sessColor(R.lot), R.lot.appraised, won)}
     <div class="info">
       <div><span class="stampbig ${won ? 'green' : 'grey'} slam">${won ? (R.via === 'trattativa' ? 'Ricomprato' : 'Aggiudicato') : 'Perso'}</span></div>
