@@ -512,6 +512,8 @@ html.evon,html.evon body{overflow:hidden}
 #evl .chat .her{background:#25252a}#evl .chat .me{background:#3a3220;margin-left:auto}
 #evl .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}#evl .kv div{background:#151518;border-radius:10px;padding:8px 10px}#evl .kv span{display:block;font-size:12px;color:var(--mut)}#evl .kv b{font-size:18px}
 #evl input[type=range]{display:block}
+
+.tradein{animation:tradeIn 1s ease-out both}@keyframes tradeIn{0%,60%{opacity:.35}100%{opacity:1}}
 </style><title>Black Market</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 
@@ -4527,7 +4529,7 @@ function rivalWins() {
   if (G.state !== 'LOT_RUNNING') return;
   const lot = curLot(); stopLoop(); consume(lot);
   const paid = priceAt(lot, lot.rivalT), min = r10(paid * lot.tr.minF), ask = Math.max(min + 100, r10(paid * lot.tr.askF));
-  G.trade = { lot, paid, min, ask, attempts:0, max:CFG.trade.maxAttempts, tr:lot.tr, log:[], done:false, final:false, draft:Math.max(10, Math.min(W(), r10((paid + ask) / 2))) };
+  G.trade = { lot, paid, min, ask, attempts:0, max:CFG.trade.maxAttempts, tr:lot.tr, log:[], done:false, final:false, draft:Math.max(10, Math.min(W(), r10((paid + ask) / 2))), at:performance.now() };   // 10/12: at = quando è apparsa (i tocchi rimasti dall'asta non valgono)
   G.state = 'TRADE'; render(); window.scrollTo({ top:0 });
 }
 function closeTrade(won, amount) {
@@ -6064,7 +6066,7 @@ function vTrade() {
     <dl class="ask"><div><dt>Pagato dal rivale</dt><dd>${eur(T.paid)}</dd></div><div><dt>${T.final ? 'Ultima parola' : 'Ora chiede'}</dt><dd>${eur(T.ask)}</dd></div><div><dt>${wLabel()}</dt><dd class="c-${wKind()}">${eur(w)}</dd></div></dl>
     ${paySwitch(G.inc && matches(it.id, G.inc))}
     ${T.log.length ? `<ul class="log" aria-live="polite">${T.log.slice(0, 2).map(l => `<li class="${l.kind}">${esc(l.text)}</li>`).join('')}</ul>` : ''}
-    <div class="dock tradedock">
+    <div class="dock tradedock tradein">
       ${out ? '<p class="note">Proposte finite: puoi solo accettare o lasciar perdere.</p>' : `<div class="under"><label for="offerIn" class="eyebrow">La tua offerta</label><span class="note">Proposte <span class="tries">${tries}</span></span></div>
       <div class="offer offer4"><button class="btn btn-ghost" data-act="step" data-d="-100" aria-label="Meno 100 euro" ${noCash ? 'disabled' : ''}>−</button>
         <input id="offerIn" inputmode="numeric" pattern="[0-9.]*" autocomplete="off" enterkeyhint="send" value="${fmtN(Math.min(T.draft, w))}" ${noCash ? 'disabled' : ''}>
@@ -6359,6 +6361,7 @@ document.addEventListener('click', e => {
   if (act === 'bgclose') { if (e.target === el && !(G && G.ui.tz && G.ui.tz.phase === 'play') && !(G && G.ui.pitch && G.ui.pitch.phase !== 'ready')) closeSheet(); return; } // durante il puzzle non si chiude per sbaglio
   if (el.disabled) return;
   if (!['step', 'myAdj', 'myMin', 'boxAdj', 'boxToggle', 'boxCut', 'setTheme', 'close', 'trPx', 'trMore'].includes(act) && performance.now() - lastRenderAt < 320) return; // doppio tap
+  if (['tradeAccept', 'tradeLeave', 'tradeOffer', 'allIn', 'step'].includes(act) && G.trade && !G.trade.done && performance.now() - (G.trade.at || 0) < 1000) return;   // 10/12: il tocco su «Acquista ora» quando te lo soffiano non deve ricomprarlo
   const d = el.dataset;
   switch (act) {
     case 'tab': return A.tab(d.v);
