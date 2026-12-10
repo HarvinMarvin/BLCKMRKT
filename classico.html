@@ -2866,7 +2866,7 @@ for (const [id, img, cat, name, desc, set, tags] of BOXES) {
    Livelli dei posti, trasferta unica, nuove categorie con disegni provvisori
    (le illustrazioni arrivano coi nomi file già indicati in img).
    ===================================================================== */
-Object.assign(CFG, { startPersonal:300, appraisalMin:30, boxPrice:[150, 600, 2200, 3800, 6000], bribe:{ soffiata:60, commesso:40, banditore:120 } });
+Object.assign(CFG, { startPersonal:300, appraisalMin:30, boxPrice:[250, 900, 3000, 5000, 8000], bribe:{ soffiata:60, commesso:40, banditore:120 } });
 CFG.ranks[0].maxEst = 1500; CFG.ranks[1].maxEst = 6000;
 Object.assign(CFG.durationS, { tech:12.5, tcg:12, moda:13, arte:16, vini:14 });
 Object.assign(CATS, { tech:'Tech', tcg:'Carte collezionabili', moda:'Moda', arte:'Arte', vini:'Vini e liquori' });
@@ -3925,10 +3925,12 @@ function makeOffer(c) {
     const pool = CATALOG.filter(it => !it.set && !it.fam && it.est <= maxEst && it.est >= minEst && it.tags.some(t => c.tags.includes(t)));
     if (pool.length) { const it = pool[Math.floor(tagRoll * pool.length)]; return { id:uid('o'), clientId:c.id, tag:'id:' + it.id, budget:Math.max(150, r10(it.est * (bf + 0.05))), naive, boss, from:c.id }; }
   }
-  const tags = c.tags.filter(t => CATALOG.some(it => !it.set && it.tags.includes(t) && it.est <= maxEst));
+  // 10/12: salendo niente richieste piccole: il cliente chiede solo tipi che in fascia hanno almeno 2 pezzi
+  const inB = t => CATALOG.filter(it => !it.set && it.tags.includes(t) && it.est >= minEst && it.est <= maxEst).length;
+  const tagsB = c.tags.filter(t => inB(t) >= 2), tags = tagsB.length ? tagsB : c.tags.filter(t => CATALOG.some(it => !it.set && it.tags.includes(t) && it.est <= maxEst));
   const tag = tags[Math.floor(tagRoll * tags.length)];
   let pool = CATALOG.filter(it => !it.set && it.tags.includes(tag) && it.est <= maxEst && it.est >= minEst);
-  if (pool.length < 3) pool = CATALOG.filter(it => !it.set && it.tags.includes(tag) && it.est <= maxEst);
+  if (!pool.length) pool = CATALOG.filter(it => !it.set && it.tags.includes(tag) && it.est <= maxEst);
   const sorted = pool.map(i => i.est).sort((a, b) => a - b);
   // il cliente punta a un pezzo preciso di fascia: budget e minimo accettato vengono da lì (niente 640 € per un telefono da 90)
   const target = sorted[Math.min(sorted.length - 1, Math.floor((0.2 + 0.65 * rnd()) * sorted.length))];
@@ -4033,13 +4035,17 @@ function fameDecayWeek() {   // cala piano: chi ha una buona reputazione viene a
 const topFame = () => Object.entries(G.fame || {}).filter(([, p]) => p >= 2).sort((a, b) => b[1] - a[1]);
 /* ---------- mystery box ---------- */
 const BOX_ORIGINS = ['un container da Hong Kong', 'l’eredità di un roadie', 'un magazzino sequestrato a Marsiglia', 'un baule da una villa sul lago', 'una spedizione senza mittente da Buenos Aires', 'il retro di un museo di provincia', 'un hangar vicino a Tangeri', 'una cassa da New Orleans'];
-function boxPool(lo, hi) { const p = CATALOG.filter(it => !it.set && it.est >= lo && it.est <= hi); return p.length ? p : CATALOG.filter(it => !it.set).sort((a, b) => a.est - b.est).slice(0, 10); }
+function boxPool(lo, hi) { const p = CATALOG.filter(it => !it.set && !it.box && it.est >= lo && it.est <= hi); if (p.length >= 4) return p; const m = Math.sqrt(Math.max(10, lo) * Math.max(10, hi)); return CATALOG.filter(it => !it.set && !it.box).sort((a, b) => Math.abs(Math.log(a.est / m)) - Math.abs(Math.log(b.est / m))).slice(0, 14); }
+// 10/12: pesca a caso, e se può una categoria che nella box non c'è ancora (prima usciva sempre il pezzo col valore più vicino: sempre mazzi e auricolari)
+function boxPick(p, items) { const ui = new Set(items.map(x => x.itemId)), uc = new Set(items.map(x => BY_ID[x.itemId].cat)), a = p.filter(it => !ui.has(it.id) && !uc.has(it.cat)), b = p.filter(it => !ui.has(it.id)), L = a.length ? a : b.length ? b : p; return L[Math.floor(rnd() * L.length)]; }
+const BOX_WOW = ['memorabilia', 'leggende', 'stranezze', 'animali', 'arte', 'orologi', 'armi', 'curiosita', 'antichita'];
 // riempie la box con pezzi veri fino a circa il valore voluto
 function boxFill(V, n, items) {
   let left = V;
+  if (n > 1 && rnd() < .4) { const w = boxPool(V * .25, V * .65).filter(it => BOX_WOW.includes(it.cat)); if (w.length) { const it = w[Math.floor(rnd() * w.length)]; items.push({ itemId:it.id, fake:false }); left -= it.est; n--; } }   // a volte un pezzo interessante
   for (let k = n; k > 0 && left > 20; k--) {
-    const want = left / k * U([0.75, 1.25]), p = boxPool(want * 0.8, want * 1.2);
-    const it = p.reduce((a, b) => Math.abs(b.est - want) < Math.abs(a.est - want) ? b : a, p[0]);
+    const want = left / k * U([0.75, 1.25]), p = boxPool(want * 0.75, want * 1.25);
+    const it = boxPick(p, items);
     items.push({ itemId:it.id, fake:false }); left -= it.est;
   }
 }
@@ -4049,12 +4055,12 @@ function genBox() {
   const B = CFG.mbox, base = CFG.boxPrice[rankIdx()], price = r10(base * U([0.6, 1.6])), roll = rnd(), origin = pick(BOX_ORIGINS), items = [];
   if (roll < B.colpoP) {   // colpo: un pezzo grosso, a volte con qualcosa intorno
     const V = price * U(B.colpo), main = V * U([0.7, 0.95]), p = boxPool(main * 0.85, main * 1.15);
-    const it = p.reduce((a, b) => Math.abs(b.est - main) < Math.abs(a.est - main) ? b : a, p[0]);
+    const pw = p.filter(x => BOX_WOW.includes(x.cat)), it = boxPick(pw.length && rnd() < .6 ? pw : p, items);   // il colpo è spesso un pezzo che fa gola
     items.push({ itemId:it.id, fake:false }); boxFill(V - it.est, 1 + Math.floor(rnd() * 2), items);
   } else if (roll < B.colpoP + B.truffaP) {   // truffa: pezzi che sembrano buoni, ma uno o due sono falsi
     const V = price * U(B.truffa), n = 2 + Math.floor(rnd() * 2); boxFill(V, n, items);
-    const fk = 1 + Math.floor(rnd() * 2), p = boxPool(price * 0.3, price * 0.8); for (let i = 0; i < fk; i++) items.push({ itemId:pick(p).id, fake:true });
-  } else { const V = price * U(B.normale), n = 2 + Math.floor(rnd() * 4); boxFill(V, n, items); }
+    const fk = 1 + Math.floor(rnd() * 2), p = boxPool(price * 0.3, price * 0.8); for (let i = 0; i < fk; i++) items.push({ itemId:boxPick(p, items).id, fake:true });
+  } else { const V = price * U(B.normale), n = 2 + Math.floor(rnd() * 3); boxFill(V, n, items); }
   G.box = { id:uid('x'), origin, price, items, exp:G.day + CFG.boxDays };
 }
 
@@ -6405,9 +6411,18 @@ const swEnd = e => {
 document.addEventListener('touchend', swEnd); document.addEventListener('touchcancel', swEnd);
 /* un trascinamento non deve diventare un tocco sul tasto dove è partito */
 document.addEventListener('click', e => { if (performance.now() - swBlockClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+/* 10/12: i tocchi a tempo (Acquista ora, Persuadilo) scattano appena appoggi il dito, non quando lo alzi */
+let fastTap = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest && e.target.closest('[data-act]'); if (!el || el.disabled || !['buy', 'bBuy', 'pitchTap'].includes(el.dataset.act)) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (el.dataset.act !== 'bBuy' && performance.now() - lastRenderAt < 320) return;
+  fastTap = performance.now(); A[el.dataset.act]();
+}, true);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act;
+  if (fastTap && performance.now() - fastTap < 500) { fastTap = null; return; }   // il dito che si alza dopo un tocco veloce non conta due volte
   if (act === 'bgclose') { if (e.target === el && !(G && G.ui.tz && G.ui.tz.phase === 'play') && !(G && G.ui.pitch && G.ui.pitch.phase !== 'ready')) closeSheet(); return; } // durante il puzzle non si chiude per sbaglio
   if (el.disabled) return;
   if (!['step', 'myAdj', 'myMin', 'boxAdj', 'boxToggle', 'boxCut', 'setTheme', 'close', 'trPx', 'trMore', 'trSel'].includes(act) && performance.now() - lastRenderAt < 320) return; // doppio tap
