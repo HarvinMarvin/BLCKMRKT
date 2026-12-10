@@ -6602,10 +6602,10 @@ function corpo(host, arma, O = {}) {
   function toKnife() { setArma('coltello'); weaponT = real; ph = 'swap'; until = real + 1.1; first = true; flLeft = 0; banner('Tira fuori il coltello', 1.3, '#ef6a4c'); pose(IDLE()); hud(); hand = null; }
   function toGun() {
     setArma('pistola'); ph = 'gun'; sxT = 0; flLeft = 0; pose(G.stand); banner('Va per la pistola', 1.3, '#ef6a4c'); say('Aspetta il verde, poi swipe in su per estrarre', 2.4); hud();
-    down = null; trail = []; hand = null; gun = { calm:real + 1.2, goT:real + 2.4 + rnd() * 1.8, hisT:[1.0, .9, .82, .76, .7][band] + rnd() * .1 + (100 - him) / 100 * .35, tremble:Math.min(1, (100 - me) / 70), drawn:false, drawT:-1, spot:null, over:false, deadT:-1, muzzle:0, my:0 };
+    down = null; trail = []; hand = null; gun = { calm:real + 1.2, goT:real + 2.4 + rnd() * 1.8, hisT:[1.3, 1.2, 1.12, 1.05, .98][band] + rnd() * .1 + (100 - him) / 100 * .3, tremble:Math.min(1, (100 - me) / 70), drawn:false, drawT:-1, spot:null, over:false, deadT:-1, muzzle:0, my:0 };
   }
   const gunBox = () => ({ x:rx(), top:RB - RH, h:RH });
-  function spotXY() { const b = gunBox(), s = gun.spot, T = gun.tremble; return { x:b.x + s.ox * b.h + (Math.sin(real * 7.3) + Math.sin(real * 3.1)) * T * 16, y:b.top + s.oy * b.h + (Math.cos(real * 6.1) + Math.sin(real * 2.3)) * T * 13 }; }
+  function spotXY() { const b = gunBox(), s = gun.spot, T = gun.tremble; return { x:b.x + s.ox * b.h + (Math.sin(real * 3.3) + Math.sin(real * 1.7)) * T * 6, y:b.top + s.oy * b.h + (Math.cos(real * 2.9) + Math.sin(real * 1.3)) * T * 5 }; }
   function gunShootsMe(why) {
     if (gun.over) return; gun.over = true; ph = 'end'; pose(G.aim); gun.muzzle = .18; flash = .7; shake = .9; fog = 1; me = 0; hud(); burst(W / 2, H * .55, '#ef6a4c', 30, 380);
     winWhy = why; setTimeout(() => end(false), 1300);
@@ -6614,7 +6614,7 @@ function corpo(host, arma, O = {}) {
     if (gun.over) return;
     if (!gun.drawn) return;                                        // senza pistola in mano il tocco si giudica al rilascio (swipe)
     const s = spotXY(), d = Math.hypot(p.x - s.x, p.y - s.y), t = real - gun.goT; gun.my = .14; shake = .3;
-    if (d > gun.spot.r * 1.25) { gun.over = true; say('Fuori dal punto verde: mancato', 1.2); setTimeout(() => { gun.over = false; gunShootsMe('Hai sparato fuori dal punto verde: ti ha preso lui.'); }, 160); return; }
+    if (d > gun.spot.r * 1.5) { gun.over = true; say('Fuori dal punto verde: mancato', 1.2); setTimeout(() => { gun.over = false; gunShootsMe('Hai sparato fuori dal punto verde: ti ha preso lui.'); }, 160); return; }
     const eff = t + (d / gun.spot.r) * .15;
     if (eff > gun.hisT) return gunShootsMe('Troppo lento a sparare.');
     gun.over = true; ph = 'end'; burst(s.x, s.y, '#b0101a', 26, 320);
@@ -6623,9 +6623,10 @@ function corpo(host, arma, O = {}) {
   }
   function gunSwipe(a, b) {
     if (gun.over || gun.drawn || real < gun.calm) return;          // appena va per la pistola hai un attimo per staccarti dal coltello
-    const dy = a.y - b.y, up = dy > 40 && a.y > H * .45 && Math.abs(b.x - a.x) < dy * 1.2;
+    const dy = a.y - b.y, len = Math.hypot(b.x - a.x, dy), up = dy > 30 && a.y > H * .3 && Math.abs(b.x - a.x) < dy * 1.4;
     if (real < gun.goT) { if (up) gunShootsMe('Hai estratto prima del verde.'); return; }
-    if (!up) return gunShootsMe('Swipe sbagliato: per estrarre devi strisciare in su dal basso.');
+    if (len < 30) return;   // 10/12: un tocco o uno swipe cortissimo non vale niente (non ti fa sparare addosso)
+    if (!up) return gunShootsMe('Swipe sbagliato: per estrarre devi strisciare in su.');
     if (!gun.drawn) { gun.drawn = true; gun.drawT = real; const o = [['testa', 0, .085, 13], ['corpo', 0, .3, 20], ['corpo', .05, .42, 20], ['braccio', -.17, .28, 17], ['braccio', .17, .28, 17], ['gamba', -.07, .75, 18]][Math.floor(rnd() * 6)]; gun.spot = { zone:o[0], ox:o[1], oy:o[2], r:o[3] + (4 - band) * 1.5 }; }
   }
   // ---------- tu ----------
