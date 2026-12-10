@@ -1721,7 +1721,7 @@ html[data-theme="hud"] .track .mk{width:3px;z-index:2;box-shadow:0 0 0 1px #0209
 .trpress .pbar{flex:1;height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.trpress .pbar i{display:block;height:100%;transition:width .15s}
 .trpress small{width:66px;opacity:.8}
 .trmodes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px}.trmodes .btn{padding-left:6px;padding-right:6px;white-space:normal;line-height:1.15}
-.trpick li{display:block}.trpick .trp{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 0;cursor:pointer}
+.trpick li{display:block}.trpick .trp.on{outline:2px solid var(--gold);outline-offset:2px;border-radius:10px}.trpick .trp{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 0;cursor:pointer}
 .trok{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
 /* consegna a Padrino / Pezzo grosso: plauso con bling */
 .bling{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:16px;margin-bottom:6px;
@@ -5173,6 +5173,7 @@ const TR_GROUPS = [['monete', 'antichita', 'carte', 'penne', 'leggende', 'arte']
 const trChar = inc => { if (!inc.trc || !TRV.CHARS[inc.trc]) { const c = clientOf(inc.clientId), l = TR_OF[inc.clientId] || (/^(La|Lady|Madame)\b/.test(c.name) ? TR_F : TR_M); inc.trc = pick(l); } return inc.trc; };
 const trVal = e => r10(BY_ID[e.itemId].est * mkt(BY_ID[e.itemId].cat) * cert(e));
 // quanto il pezzo è vicino a quello che chiedeva: 1 giusto, .8 giusto ma sotto il minimo, .6 stessa categoria o stile, .3 azzardo sensato, 0 assurdo
+const TR_GENERIC = ['vintage', 'oro', 'antico', 'documento'];
 function trSim(itemId, inc) {
   if (matches(itemId, inc)) return 1;
   const t = tagOf(inc.tag), it = BY_ID[itemId];
@@ -5182,9 +5183,20 @@ function trSim(itemId, inc) {
   // 2/12: conta la vera vicinanza: stessa categoria e valore vicino a quello che chiede = alternativa vera
   const reqMin = tagMin(inc.tag) || 0;
   if (cats.has(it.cat)) return it.est >= reqMin * .7 ? .75 : .5;
-  if (it.tags.some(x => tags.has(x))) return .55;
-  if (TR_GROUPS.some(g => g.includes(it.cat) && [...cats].some(c => g.includes(c)))) return .3;
+  if (it.tags.some(x => tags.has(x) && !TR_GENERIC.includes(x))) return .55;   // 10/12: «vintage», «oro»… da soli non avvicinano niente
+  if (TR_GROUPS.some(g => g.includes(it.cat) && [...cats].some(c => g.includes(c)))) return .4;
   return 0;
+}
+// 10/12: quanto un pezzo lo attira dentro una proposta (anche a pacchetto): lontano = poco ma non assurdo;
+// armi fuori posto = assurdo; animali: dipende dal carattere (chi è sola o si entusiasma si incuriosisce)
+const TR_CURIOSI = ['dolce', 'nonnina', 'entusiasta'];
+function trInt(itemId, inc, ch) {
+  const s = trSim(itemId, inc); if (s > 0) return s;
+  const it = BY_ID[itemId], t = tagOf(inc.tag), req = t.startsWith('id:') ? [BY_ID[t.slice(3)]] : CATALOG.filter(i => i.tags.includes(t.split('>')[0]));
+  const cats = new Set(req.map(i => i.cat));
+  if (it.cat === 'armi' || cats.has('armi')) return 0;
+  if (it.cat === 'animali') return TR_CURIOSI.includes(ch) ? .45 : 0;
+  return .15;
 }
 const trCands = inc => G.bunker.filter(e => e.appraised !== 'falso' && !BY_ID[e.itemId].set && !G.incs.some(i => i !== inc && !e.mine && e.incId === i.id));
 const trCan = inc => inc && !inc.boss && !(inc.trBan > G.day) && trCands(inc).length > 0;
@@ -5199,30 +5211,31 @@ function trSwapItem(val) {
 const trS = () => G.ui.tr && G.ui.tr.S;
 // dopo ogni mossa: se l'affare è fatto o la telefonata è finita, applica gli effetti nel gioco
 function trApply() {
-  const T = G.ui.tr, S = T && T.S, inc = S && incOf(T.incId), e = S && G.bunker.find(x => x.uid === T.u); if (!S || T.applied || !inc) return;
+  const T = G.ui.tr, S = T && T.S, inc = S && incOf(T.incId), es = S ? (T.us || [T.u]).map(u => G.bunker.find(x => x.uid === u)).filter(Boolean) : [], e = es[0]; if (!S || T.applied || !inc) return;
   if (S.phase === 'done') {
     T.applied = true;
     if (S.how === 'rotta') { trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; } else inc.trBan = G.day + 1;
     if (S.cost) G.personal -= S.cost;
     save(); return;
   }
-  if (S.phase !== 'deal' || !e) return;
+  if (S.phase !== 'deal' || !e || es.length < (T.us || [T.u]).length) return;
   T.applied = true;
   const c = clientOf(inc.clientId);
-  if (e.fake) {   // il pezzo era falso: se ne accorge
-    e.appraised = 'falso'; const d = lvDrop(CFG.lv.dropFake); trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; T.fake = true; if (S.cost) G.personal -= S.cost;
+  const fk = es.find(x => x.fake);
+  if (fk) {   // un pezzo era falso: se ne accorge (salta tutto il pacchetto)
+    fk.appraised = 'falso'; const d = lvDrop(CFG.lv.dropFake); trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; T.fake = true; if (S.cost) G.personal -= S.cost;
     S.log.push({ who:'lei', t: S.reg === 'tu' ? 'L’ho fatto vedere a uno che se ne intende: è un falso. Complimenti.' : 'L’ho fatto esaminare: è un falso. Vergogna.' });
-    note(`${c.name} ha scoperto che ${nm(e.itemId)} è un falso${d ? `: scendi di ${d} livello` : ''}`); save(); return;
+    note(`${c.name} ha scoperto che ${nm(fk.itemId)} è un falso${d ? `: scendi di ${d} livello` : ''}`); save(); return;
   }
   let cash = S.price, swapIt = null;
   if (S.swap) { swapIt = trSwapItem(S.swap); if (swapIt) cash = S.price - S.swap; }
   cash = Math.min(inc.cash, Math.max(0, cash));
   const back = inc.cash - cash;
-  removeEntry(e.uid); G.personal += cash - S.cost; G.stats.delivered++;
+  es.forEach(x => removeEntry(x.uid)); G.personal += cash - S.cost; G.stats.delivered++;
   if (swapIt) G.bunker.push({ uid:uid('b'), itemId:swapIt.id, cost:r10(S.swap), mine:true, incId:null, day:G.day, listed:false, fake:false, appraised:null });
   const pts = G.debt > 0 ? 0 : Math.max(.1, lvPoints(inc.budget) / 2), gain = pts ? lvGain(pts, cash) : 0;
   G.incs = G.incs.filter(i => i !== inc); G.act = G.incs[0] ? G.incs[0].id : null;
-  note(`Trattativa chiusa con ${c.name}: ${nm(e.itemId)} per ${eur(cash)}${swapIt ? ` più ${nm(swapIt.id)}` : ''}${back > 0 ? ` (gli restituisci ${eur(back)})` : ''}`);
+  note(`Trattativa chiusa con ${c.name}: ${es.map(x => nm(x.itemId)).join(', ')} per ${eur(cash)}${swapIt ? ` più ${nm(swapIt.id)}` : ''}${back > 0 ? ` (gli restituisci ${eur(back)})` : ''}`);
   Object.assign(T, { cash, back, gain, swapIt: swapIt && swapIt.id, paid: S.paid });
   fillBoard(); save();
 }
@@ -5233,15 +5246,35 @@ Object.assign(A, {
     if (inc.boss) return toast('Con lui non si tratta: vuole quello che ha chiesto');
     if (inc.trBan > G.day) return toast('Per oggi non vuole sentirne parlare: riprova domani');
     if (!trCands(inc).length) return toast('Nel bunker non hai niente da proporre');
-    G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
+    G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, sel:[], S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
     openSheet('tratta');
   },
-  trPick(u) {
-    const T = G.ui.tr; if (!T) return; const e = G.bunker.find(x => x.uid === u), inc = incOf(T.incId); if (!e || !inc) return;
-    const it = BY_ID[e.itemId], paid = e.mine || e.incId !== inc.id ? e.cost || 0 : 0;
-    const sc = { ch:T.ch, value:Math.max(10, trVal(e)), paid, budget:inc.cash, req:esc(trReq(inc)), item:esc(/^.[A-Z]/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1)),
-      cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim:trSim(e.itemId, inc) };
-    T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.trust = Math.max(0, Math.min(10, T.S.trust + (sc.sim - .5) * 3)); T.S.tgt = T.S.X; T.phase = 'talk'; openSheet('tratta');   // un pezzo vicino lo ben dispone da subito
+  trPick(u) { return A.trGo([u]); },
+  // 10/12: nella lista tocchi i pezzi (fino a 3) e poi li proponi insieme
+  trSel(u) { const T = G.ui.tr; if (!T || T.S) return; T.sel = T.sel || []; const k = T.sel.indexOf(u);
+    if (k >= 0) T.sel.splice(k, 1); else if (T.sel.length >= 3) return toast('Al massimo 3 pezzi insieme'); else T.sel.push(u); openSheet('tratta'); },
+  trGo(us) {
+    const T = G.ui.tr; if (!T) return; const inc = incOf(T.incId); if (!inc) return;
+    us = (us || T.sel || []).filter((u, i, a) => a.indexOf(u) === i); const es = us.map(u => G.bunker.find(x => x.uid === u)).filter(Boolean); if (!es.length) return;
+    const P = es.map(e => ({ e, it:BY_ID[e.itemId], v:Math.max(10, trVal(e)), p:e.mine || e.incId !== inc.id ? e.cost || 0 : 0, s:trInt(e.itemId, inc, T.ch) }));
+    P.sort((a, b) => b.s - a.s || b.v - a.v);   // il pezzo forte è quello che lo attira di più
+    const ok = P.filter(x => x.s > 0), main = P[0], it = main.it;
+    const V = ok.reduce((t, x) => t + x.v, 0) || main.v, sim = ok.length ? ok.reduce((t, x) => t + x.v * x.s, 0) / V : 0;
+    const lc = n => /^.[A-Z]/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
+    const sc = { ch:T.ch, value:V, paid:P.reduce((t, x) => t + x.p, 0), budget:inc.cash, req:esc(trReq(inc)), item:esc(lc(it.name)),
+      cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim };
+    T.u = main.e.uid; T.us = P.map(x => x.e.uid); T.iname = P.length > 1 ? `${it.name} + ${P.length - 1} ${P.length === 2 ? 'pezzo' : 'pezzi'}` : it.name;
+    T.S = TRV.trNew(sc); T.S.trust = Math.max(0, Math.min(10, T.S.trust + (sim - .5) * 3 - (P.length - ok.length)));
+    if (P.length > 1 && sim > 0) {
+      const ex = P.slice(1), tu = T.S.reg === 'tu';
+      T.S.log.push({ who:'io', t:`${tu ? 'Ti' : 'Le'} metto insieme anche ${ex.map(x => '<b>' + esc(lc(x.it.name)) + '</b>').join(' e ')}: ${tu ? 'prendi' : 'prenda'} tutto.` });
+      const bad = ex.filter(x => !x.s), ani = ex.find(x => x.it.cat === 'animali' && x.s > 0), far = ex.filter(x => x.s > 0 && x.s < .3);
+      T.S.log.push({ who:'lei', t: bad.length ? (tu ? 'E quello cosa me ne faccio? Non mi serve, non conta.' : 'E quello cosa dovrei farmene? Non mi serve, non lo conto.')
+        : ani ? (tu ? 'Un animale? Mmh… mi incuriosisce.' : 'Un animale? Oh… questo mi incuriosisce.')
+        : far.length ? (tu ? 'Qualcosa c’entra poco, ma sentiamo.' : 'Qualcosa c’entra poco, ma sentiamo.')
+        : (tu ? 'Mmh, il pacchetto non è male.' : 'Il pacchetto non è male, sentiamo.') });
+    }
+    T.S.tgt = T.S.X; T.phase = 'talk'; openSheet('tratta');   // un pezzo vicino lo ben dispone da subito
   },
   // 4/12: un pezzo simile appena comprato in asta si propone subito, senza aspettare di tornare al covo (intanto il cliente potrebbe andarsene)
   trNow(u, id) {
@@ -5251,7 +5284,7 @@ Object.assign(A, {
     G.act = inc.id; G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
     A.trPick(u);
   },
-  trBack() { const T = G.ui.tr; if (T && T.S && !T.S.round) { T.u = null; T.S = null; T.phase = 'pick'; openSheet('tratta'); } },
+  trBack() { const T = G.ui.tr; if (T && T.S && !T.S.round) { T.sel = (T.us || []).slice(); T.u = null; T.us = null; T.S = null; T.phase = 'pick'; openSheet('tratta'); } },
   // il prezzo che dici: lo alzi e lo abbassi come vuoi, da sopra la sua offerta fino al suo budget
   trPx(d) { const S = trS(); if (!S || S.phase !== 'talk') return; const [sm, bg] = trSteps(S); trSetPx(S, (S.tgt || S.X) + (Math.abs(d) > 1 ? bg : sm) * Math.sign(d)); openSheet('tratta'); },
   trPxSet(v) { const S = trS(); if (!S || S.phase !== 'talk') return; const n = parseInt(String(v).replace(/[^\d]/g, ''), 10); if (n) trSetPx(S, n); openSheet('tratta'); },
@@ -5284,10 +5317,12 @@ function trSheet() {
   const [cl, ck] = S ? TRV.clima(S.trust) : ['', ''], pat = live ? `<span class="trpat" title="Quanto ti ascolta ancora">${'●'.repeat(Math.max(0, S.pat))}${'○'.repeat(Math.max(0, S.C.pat - Math.max(0, S.pat)))}</span>` : '';
   const head = `<div class="trhead"><div><div class="eyebrow">In trattativa</div><h2 style="margin:0">${esc(c.name)}</h2></div>${S ? `<div class="trmood"><span class="clima ${ck}">Clima: ${cl}</span>${pat}</div>` : ''}</div>`;
   if (T.phase === 'pick' || !S) {
-    const list = trCands(inc);
-    return `${head}<p class="note" style="margin:6px 0">Ti ha chiesto <b>${esc(tagName(inc.tag))}</b>. Non ce l’hai: cosa gli proponi al suo posto?</p>
-      <ul class="items trpick">${list.map(x => { const it = BY_ID[x.itemId]; return `<li><button class="trp" data-act="trPick" data-u="${x.uid}"><span class="ic-w">${ic(it.icon)}</span><span>${esc(it.name)}<br><small class="muted">vale <span class="c-go">${eur(trVal(x))}</span>${x.cost ? ` · pagato <span class="c-mine">${eur(x.cost)}</span>` : ''}</small></span></button></li>`; }).join('')}</ul>
-      <button class="btn btn-ghost" data-act="trEnd">Lascia stare</button>`;
+    const list = trCands(inc), sel = (T.sel || []).filter(u => list.some(x => x.uid === u)); T.sel = sel;
+    const tot = sel.reduce((t, u) => { const x = list.find(y => y.uid === u); return t + (x ? trVal(x) : 0); }, 0);
+    return `${head}<p class="note" style="margin:6px 0">Ti ha chiesto <b>${esc(tagName(inc.tag))}</b>. Non ce l’hai: cosa gli proponi al suo posto? Puoi metterne insieme fino a 3.</p>
+      <ul class="items trpick">${list.map(x => { const it = BY_ID[x.itemId], on = sel.includes(x.uid); return `<li><button class="trp${on ? ' on' : ''}" data-act="trSel" data-u="${x.uid}" aria-pressed="${on}"><span class="ic-w">${ic(it.icon)}</span><span>${esc(it.name)}<br><small class="muted">vale <span class="c-go">${eur(trVal(x))}</span>${x.cost ? ` · pagato <span class="c-mine">${eur(x.cost)}</span>` : ''}${on ? ' · <b class="c-gold">scelto</b>' : ''}</small></span></button></li>`; }).join('')}</ul>
+      <div class="row"><button class="btn btn-go" data-act="trGo" ${sel.length ? '' : 'disabled'}>${sel.length > 1 ? `Proponi questi ${sel.length} · valgono ${eur(tot)}` : sel.length ? `Proponi · vale ${eur(tot)}` : 'Scegli cosa proporre'}</button>
+      <button class="btn btn-ghost" data-act="trEnd">Lascia stare</button></div>`;
   }
   const it = { name:T.iname || '' }, x = S.phase === 'talk' ? (S.tgt || S.X) : S.X, gain = x - S.paid;
   const info = `<div class="trinfo">
@@ -5524,7 +5559,7 @@ const HELP = [
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
     ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, compra il listino della sala e paga gli informatori: costano poco rispetto a quello che rischi.'],
-    ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera. Conta quanto il pezzo è vicino a quello che chiedeva: stesso tipo e valore simile lo convincono molto di più. In asta questi pezzi li vedi segnati «Simile».'],
+    ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker, o fino a 3 insieme: conta quanto lo attira ognuno (lo stesso tipo molto, uno vicino abbastanza, uno lontano poco; gli animali dipende dal carattere; un’arma fuori posto non la conta e lo infastidisce). Se accetta, si prende tutto. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera. Conta quanto il pezzo è vicino a quello che chiedeva: stesso tipo e valore simile lo convincono molto di più. In asta questi pezzi li vedi segnati «Simile».'],
     ['Soprannomi', 'Se vendi tanto di una cosa, in giro ti danno un soprannome: Tic Tac per gli orologi, Canne Mozze per le armi… Se vendi caro diventi il Condor; se svendi tutto ti chiamano Aspirapolvere.'],
     ['Stelle di fama', 'Bronzo, argento e oro, ognuno da 1 a 3 stelle, poi il Platino. Più sali, più pagano i tuoi pezzi in quello stile e più amatori arrivano. Se per un po’ non vendi in quello stile la fama cala piano, ma non perdi mai più di due gradini; dal Platino non scendi sotto l’oro a 3 stelle.'],
     ['La tua firma', 'In un’asta firmata, se vendi quasi tutto la tua fama sale di più; se resta invenduta più di metà roba, la firma perde credibilità. Prezzi alti sì, ma nel momento giusto.'],
@@ -6094,7 +6129,7 @@ function vResult() {
   const ent = won && G.bunker.find(x => x.uid === R.entry), fitInc = ent && ent.appraised !== 'falso' ? G.incs.find(i => matches(it.id, i)) : null, fit = !!fitInc;
   const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .8 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
   // 9/12: col pallino rosso puoi giocarti il tutto per tutto con un altro articolo (paga meno e può dire di no)
-  const tryInc = ent && !fit && !simInc && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && patOf(i) >= .85 && trSim(it.id, i) > 0 && trCands(i).some(e => e.uid === ent.uid)) : null;
+  const tryInc = ent && !fit && !simInc && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && patOf(i) >= .85 && trInt(it.id, i, trChar(i)) > 0 && trCands(i).some(e => e.uid === ent.uid)) : null;
   return `<section class="lot">${plate(it.id, R.lot.uid, R.lot.n, '', sessColor(R.lot), R.lot.appraised, won)}
     <div class="info">
       <div><span class="stampbig ${won ? 'green' : 'grey'} slam">${won ? (R.via === 'trattativa' ? 'Ricomprato' : 'Aggiudicato') : 'Perso'}</span></div>
@@ -6360,7 +6395,7 @@ document.addEventListener('click', e => {
   const act = el.dataset.act;
   if (act === 'bgclose') { if (e.target === el && !(G && G.ui.tz && G.ui.tz.phase === 'play') && !(G && G.ui.pitch && G.ui.pitch.phase !== 'ready')) closeSheet(); return; } // durante il puzzle non si chiude per sbaglio
   if (el.disabled) return;
-  if (!['step', 'myAdj', 'myMin', 'boxAdj', 'boxToggle', 'boxCut', 'setTheme', 'close', 'trPx', 'trMore'].includes(act) && performance.now() - lastRenderAt < 320) return; // doppio tap
+  if (!['step', 'myAdj', 'myMin', 'boxAdj', 'boxToggle', 'boxCut', 'setTheme', 'close', 'trPx', 'trMore', 'trSel'].includes(act) && performance.now() - lastRenderAt < 320) return; // doppio tap
   if (['tradeAccept', 'tradeLeave', 'tradeOffer', 'allIn', 'step'].includes(act) && G.trade && !G.trade.done && performance.now() - (G.trade.at || 0) < 1000) return;   // 10/12: il tocco su «Acquista ora» quando te lo soffiano non deve ricomprarlo
   const d = el.dataset;
   switch (act) {
@@ -6389,6 +6424,8 @@ document.addEventListener('click', e => {
     case 'deliver': return A.deliver(d.u);
     case 'trOpen': return A.trOpen(d.id);
     case 'trPick': return A.trPick(d.u);
+    case 'trSel': return A.trSel(d.u);
+    case 'trGo': return A.trGo();
     case 'trNow': return A.trNow(d.u, d.id);
     case 'trBack': return A.trBack();
     case 'trTakeH': return A.trTakeH();
