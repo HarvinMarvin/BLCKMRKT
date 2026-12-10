@@ -2411,7 +2411,7 @@ const CFG = {
     { name:'Broker',        min:28, minEst:8000,  maxEst:150000 },
     { name:'Intoccabile',   min:45, minEst:30000, maxEst:Infinity }
   ],
-  luckyP: 0.02, wantNudge: 0.3, sigP: 0.6, /* territorio: spesso, non sempre, c'è il pezzo tipico del posto (non scritto) */ /* il colpo: un lotto su ~50 viene dalla fascia sopra, senza avvisi */
+  luckyP: 0.02, wantNudge: 0.45, sigP: 0.6, /* territorio: spesso, non sempre, c'è il pezzo tipico del posto (non scritto) */ /* il colpo: un lotto su ~50 viene dalla fascia sopra, senza avvisi */
   repDeliver: 3, repBonusMargin: 0.35, repAbandon: 3,
   /* livello da 1 a 99; ogni 20 una categoria (ranks). Tarato con la simulazione del 5/11/2026 */
   // Padrino e Pezzo grosso (23/11): probabilità per fascia, quanto pagano (× il budget normale), pazienza e punizioni
@@ -3786,10 +3786,12 @@ function genSession(c) {
   const wants = (G && G.incs || []).filter(inc => inc && inc.tag);
   if (wants.length && rnd() < CFG.wantNudge) {
     const inc = wants[Math.floor(rnd() * wants.length)];
-    const pool = CATALOG.filter(it => matches(it.id, inc.tag) && it.est >= band.minEst && it.est <= band.maxEst && !used.has(it.fam || it.id));
+    // 10/12: anche dalla fascia vicina (così escono pure i pezzi strani), e sempre comprabile col budget che ti ha dato
+    const pool = CATALOG.filter(it => matches(it.id, inc.tag) && it.est >= band.minEst * .5 && it.est <= band.maxEst * 2 && it.est <= (inc.budget || 1e9) && !used.has(it.fam || it.id));
     if (pool.length && !lots.some(l => matches(l.itemId, inc.tag))) {
       let k = Math.floor(rnd() * lots.length); if (c.sig && lots.length > 1 && sigOk(c.sig, BY_ID[lots[k].itemId])) k = (k + 1) % lots.length;
       lots[k] = makeLot(pool[Math.floor(rnd() * pool.length)], c, k, seq);
+      if (lots.length > 3 && rnd() < .25) { const k2 = (k + 2) % lots.length; lots[k2] = makeLot(pool[Math.floor(rnd() * pool.length)], c, k2, seq); }   // a volte ce ne sono due
     }
   }
   /* chi non se ne intende: se esce un pezzo del tipo giusto ma lontanissimo dalla soglia (es. pesce da 80 su 300),
@@ -3807,6 +3809,18 @@ function genSession(c) {
 function pickCat(w) { const r = rnd(); let acc = 0; for (const k of Object.keys(w)) { acc += w[k]; if (r < acc) return k; } return 'antichita'; }
 // pezzo raro solo dove ha senso: animali, orologi, arte, memorabilia… sul tech quasi mai (solo vecchi pezzi storici di valore)
 const rareW = it => { const w = CFG.rareCatW[it.cat] ?? 1; if (it.cat === 'tech') return it.tags.includes('vintage') && it.est >= 800 ? w : 0; if (it.cat === 'tcg') return it.est >= 300 ? w : 0; return w; };
+// 10/12: al massimo 2 sale a vuoto di fila per un incarico: alla terza il pezzo c'è (poi te lo giochi coi rivali come sempre)
+function dryCheck(c, s) {
+  const rest = s.lots.slice(s.idx), fit = inc => rest.some(l => matches(l.itemId, inc) && l.floor <= inc.budget);
+  let need = null;
+  for (const inc of G.incs) { if (fit(inc)) { inc.dry = 0; continue; } if ((inc.dry || 0) >= 2 && (!need || inc.dry > need.dry)) need = inc; else inc.dry = (inc.dry || 0) + 1; }
+  if (!need || rest.length < 2) return;
+  const band = CFG.ranks[c.rank - 1], mid = (band.minEst + band.maxEst) / 2;
+  const pool = CATALOG.filter(it => !it.set && matches(it.id, need) && it.est <= need.budget).sort((a, b) => Math.abs(Math.log(a.est / mid)) - Math.abs(Math.log(b.est / mid))).slice(0, 3);
+  if (!pool.length) return;
+  const k = s.idx + 1 + Math.floor(rnd() * (rest.length - 1));
+  s.lots[k] = makeLot(pool[Math.floor(rnd() * pool.length)], c, k, s.seq); need.dry = 0;
+}
 function makeLot(item, c, i, seq) {
   const tN = trendNow(item.cat), grow = tN.ph === 'su', E = r10(item.est * tN.f);
   const fakeRoll = rnd(), vagueRoll = rnd(), fake = fakeRoll < (c.fakeP ?? CFG.fakeP);
@@ -4244,6 +4258,7 @@ const A = {
     if (feeW() < fee) return toast('Non hai abbastanza per la trasferta');
     if (G.personal < fee && !inc) return toast('I tuoi non bastano: scegli da quale cliente prendere il resto');
     const pm = Math.min(G.personal, fee); spend(fee, inc || true); if (inc) G.act = inc.id; G.city = id; G.pos = id; setPayDefault();
+    dryCheck(c, s);
     if (G.intel[id].banditore) { s.lots.forEach((l, i) => { if (i >= s.idx && l.rivalT != null && l.bribeRoll < 0.6) l.rivalT = null; }); G.intel[id].banditore = false; }
     G.state = 'LOT_PREVIEW'; render(); window.scrollTo(0, 0); hush(`Trasferta a ${c.name}: −${eur(fee)}${inc ? ` · ${eur(pm)} tuoi + ${eur(fee - pm)} dal budget ${incNum(inc)}` : ''}`); flashMoney();
   },
@@ -4339,7 +4354,7 @@ const A = {
       // già pagata per questo cliente e le sale non sono cambiate: la rivedi gratis (prima si pagava ogni volta)
       if (soffValid()) return openSheet('soffiata');
       payInfo(cost);
-      const cities = CITIES.filter(c => c.rank <= rank() && G.sessions[c.id].open && G.sessions[c.id].lots.slice(G.sessions[c.id].idx).some(l => matches(l.itemId, G.inc))).map(c => c.id);
+      const cities = CITIES.filter(c => c.rank <= rank() && G.sessions[c.id].open && G.sessions[c.id].lots.slice(G.sessions[c.id].idx).some(l => matches(l.itemId, G.inc) && l.floor <= G.inc.budget)).map(c => c.id);   // 10/12: «c'è» solo se col budget che ti ha dato il cliente lo puoi prendere
       G.intel.soffiata = { cities, incId:G.inc.id, gen:G.sessGen || 0, day:G.day };
       openSheet('soffiata');
     } else if (kind === 'commesso') {
