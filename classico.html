@@ -4564,7 +4564,7 @@ function parseAmount(v) { const d = String(v ?? '').replace(/[^\d]/g, ''); retur
 function myNext() {
   const M = G.my;
   while (M.pos < M.queue.length && !G.bunker.find(x => x.uid === M.queue[M.pos])) M.pos++;
-  if (M.pos >= M.queue.length) { stopLoop(); M.phase = 'done'; myCred(M); render(); return; }
+  if (M.pos >= M.queue.length) { stopLoop(); M.phase = 'done'; myCred(M); myLevel(M); render(); return; }
   const e = G.bunker.find(x => x.uid === M.queue[M.pos]), it = BY_ID[e.itemId], mv = it.est * mkt(it.cat);
   const a1 = U([0.6, 1.1]), a2 = U([0.6, 1.1]), amP = myAmP(e, M.kind), am = rnd() < amP, af = U(e.rare || fameBoost(e.itemId) >= 2 ? CFG.amatoreRare : CFG.amatoreFactor);
   const fame = M.kind === 'svendita' ? 1 : 1 + 0.07 * fameBoost(e.itemId);
@@ -4579,6 +4579,19 @@ function myCred(M) {
   const sold = M.results.filter(r => r.outcome === 'venduto'), ratio = sold.length / M.results.length;
   if (ratio >= 0.8) { sold.forEach(r => addFame(r.itemId, CFG.credBonus)); M.cred = 'su'; note('Asta firmata riuscita: la tua firma vale di più'); }
   else if (ratio <= 0.4) { M.results.filter(r => r.outcome !== 'venduto').forEach(r => addFame(r.itemId, -CFG.credMalus)); for (const t in (G.fame || {})) if (G.fame[t] < 0.5) delete G.fame[t]; M.cred = 'giu'; note('Troppi invenduti: la tua firma perde credibilità'); }
+}
+// 11/12: l'asta firmata fa salire: i pezzi venduti contano come consegne del loro prezzo;
+// una sola categoria vale 1,5 volte, bei pezzi misti 1,2; al massimo 3 livelli; svendita o più di metà invenduti: niente
+function myLevel(M) {
+  if (M.kind !== 'firmata' || M.lv != null || !M.results.length) return;
+  const sold = M.results.filter(r => r.outcome === 'venduto'); M.lv = 0;
+  if (!sold.length || sold.length / M.results.length < .5) return;
+  const b = rankIdx(), val = sold.reduce((t, r) => t + (r.price || 0), 0), cats = new Set(M.results.map(r => BY_ID[r.itemId].cat));
+  const avg = sold.reduce((t, r) => t + BY_ID[r.itemId].est, 0) / sold.length;
+  M.lvMul = M.results.length >= 3 && cats.size === 1 ? 1.5 : avg >= CFG.ranks[b].minEst ? 1.2 : 1;
+  const pts = Math.min(3, val / CFG.lv.step[b] * M.lvMul);
+  M.lv = lvGain(pts, val);
+  if (M.lv) note(`La tua asta ti fa salire di ${M.lv} ${M.lv === 1 ? 'livello' : 'livelli'}`);
 }
 function myAdvance() { const M = G.my; M.pos++; M.phase = 'between'; render(); setTimeout(() => { if (G.state === 'MYAUCTION' && G.my === M && M.phase === 'between') myNext(); }, 1300); }
 function mySold() {
@@ -5604,7 +5617,7 @@ const HELP = [
     ['Mystery box', 'Pezzi a sorpresa a un prezzo che cambia ogni volta. Di solito vale un po’ più o un po’ meno di quanto la paghi. Ogni tanto, a caso, c’è il colpo (2-3 volte il prezzo) o la truffa (con dei falsi): la truffa ti costa meno di quanto ti dà il colpo.'],
     ['Mercato della settimana', 'Per qualche giorno certe cose valgono di più, altre di meno.']]],
   ['Soldi e livello', [
-    ['Livello', 'Sali consegnando ai clienti: conta quanto valgono gli incarichi. In ogni fascia un livello costa una cifra fissa di incarichi consegnati (350 €, 2.300 €, 7.000 €, 21.000 €, 75.000 €). Un bell’avanzo e la consegna veloce danno un po’ di più, consegnare all’ultimo meno.'],
+    ['Livello', 'Sali consegnando ai clienti, e con la tua asta firmata: i pezzi venduti contano come consegne del loro prezzo (una sola categoria vale una volta e mezza, bei pezzi un po’ di più; massimo 3 livelli per asta; svendita o più di metà invenduti non contano). Conta quanto valgono gli incarichi. In ogni fascia un livello costa una cifra fissa di incarichi consegnati (350 €, 2.300 €, 7.000 €, 21.000 €, 75.000 €). Un bell’avanzo e la consegna veloce danno un po’ di più, consegnare all’ultimo meno.'],
     ['Cambio fascia', 'Una consegna ti fa salire al massimo di 2 livelli e mezzo: per attraversare una fascia servono almeno 8 consegne. Ogni 20 livelli cambiano sale e clienti: quelli di prima non ti chiamano più, arrivano clienti della tua fascia.'],
     ['Debito', 'Se spendi più di quello che hai vai in rosso. Lo ripaghi da Conti, nel bunker.'],
     ['Caduta', 'Rinunciare o far scadere un cliente ti fa scendere di 2, un falso consegnato di 1. Dopo una caduta ogni consegna vale doppio fino al tuo record.'],
@@ -6229,7 +6242,7 @@ function vMy() {
     return `<div class="stack" style="max-width:640px;margin:0 auto"><div><span class="stampbig ${sold.length ? 'green' : 'grey'} slam">Asta chiusa</span></div>
       <h1 style="font-size:clamp(26px,4vw,36px)">${sold.length} venduti su ${M.results.length} · <span class="c-go">${signed(net)}</span></h1>
       <ul class="items">${M.results.map(r => `<li><div class="ic-w">${ic(BY_ID[r.itemId].icon)}</div><span>${esc(BY_ID[r.itemId].name)}</span><span class="vl ${r.outcome === 'venduto' ? 'c-go' : r.outcome === 'beccato' ? 'c-risk' : 'muted'}">${r.outcome === 'venduto' ? signed(r.net) + (r.fake ? ' · falso passato' : '') : r.outcome === 'beccato' ? 'Beccato · ' + signed(-r.fine) : r.outcome}</span></li>`).join('')}</ul>
-      ${M.cred === 'su' ? '<p class="c-go"><b>Asta riuscita:</b> hai venduto quasi tutto, la tua firma vale di più.</p>' : M.cred === 'giu' ? '<p class="c-risk"><b>Troppi invenduti:</b> la tua firma perde un po’ di credibilità.</p>' : ''}<p class="note">I pezzi invenduti o ritirati restano nel bunker.</p>${fameCard()}
+      ${M.cred === 'su' ? '<p class="c-go"><b>Asta riuscita:</b> hai venduto quasi tutto, la tua firma vale di più.</p>' : M.cred === 'giu' ? '<p class="c-risk"><b>Troppi invenduti:</b> la tua firma perde un po’ di credibilità.</p>' : ''}${M.lv ? `<p class="c-gold"><b>Sali di ${M.lv} ${M.lv === 1 ? 'livello' : 'livelli'}</b>${M.lvMul === 1.5 ? ': un’asta tutta di una categoria vale di più' : M.lvMul === 1.2 ? ': bei pezzi, vale di più' : ''}.</p>` : ''}<p class="note">I pezzi invenduti o ritirati restano nel bunker.</p>${fameCard()}
       <div class="dock"><div class="row"><button class="btn btn-gold" data-act="myExit">Torna al bunker</button></div></div></div>`;
   }
   const C = M.cur, it = BY_ID[C.itemId], last = M.results[M.results.length - 1];
@@ -6410,6 +6423,24 @@ const swEnd = e => {
   } else { s0.el.style.transition = 'translate .25s cubic-bezier(.2,1.2,.4,1), opacity .2s'; s0.el.style.translate = '0 0'; s0.el.style.opacity = ''; }
 };
 document.addEventListener('touchend', swEnd); document.addEventListener('touchcancel', swEnd);
+/* 11/12: nella schermata principale uno swipe deciso a destra o a sinistra passa tra Clienti, Aste e Bunker */
+let tsw = null;
+document.addEventListener('touchstart', e => {
+  tsw = null; if (!G || G.state !== 'HUB' || G.ui.sheet || e.touches.length !== 1) return;
+  if (e.target.closest('.chips, .btabs, .map, svg, input, textarea, [role=switch]')) return;
+  const t = e.touches[0]; tsw = { x:t.clientX, y:t.clientY, t:performance.now(), mode:'' };
+}, { passive:true });
+document.addEventListener('touchmove', e => {
+  if (!tsw) return; const t = e.touches[0], dx = t.clientX - tsw.x, dy = t.clientY - tsw.y;
+  if (!tsw.mode && Math.hypot(dx, dy) > 12) tsw.mode = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'h' : 'v';
+  if (tsw.mode === 'v') { tsw = null; return; } tsw.dx = dx;
+}, { passive:true });
+document.addEventListener('touchend', () => {
+  const s0 = tsw; tsw = null; if (!s0 || s0.mode !== 'h' || Math.abs(s0.dx || 0) < 70 || performance.now() - s0.t > 700) return;
+  const V = ['clienti', 'aste', 'bunker'], i = V.indexOf(G.view), j = i + (s0.dx < 0 ? 1 : -1);
+  if (i < 0 || j < 0 || j >= V.length) return;
+  swBlockClick = performance.now(); A.tab(V[j]);
+});
 /* un trascinamento non deve diventare un tocco sul tasto dove è partito */
 document.addEventListener('click', e => { if (performance.now() - swBlockClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* 10/12: i tocchi a tempo (Acquista ora, Persuadilo) scattano appena appoggi il dito, non quando lo alzi */
