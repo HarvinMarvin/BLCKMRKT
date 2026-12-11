@@ -4630,8 +4630,8 @@ function myAmP(e, kind) { if (kind === 'svendita') return 0; const fb = fameBoos
 function myBid(e, kind) {
   if (kind === 'svendita') return { lo:.6, hi:1.1, n:2 };
   const it = BY_ID[e.itemId], R = CFG.ranks[rankIdx()];
-  let lo = .72, hi = 1.18, n = 2 + (it.est >= R.minEst ? 1 : 0) + (it.est >= R.maxEst * .4 ? 1 : 0) + Math.min(2, Math.floor(fameBoost(e.itemId)));
-  if (e.rare) { lo = .9; hi = 1.45; n += 2; }
+  let lo = .68, hi = 1.12, n = 2 + (it.est >= R.minEst ? 1 : 0) + (it.est >= R.maxEst * .4 ? 1 : 0) + Math.min(2, Math.floor(fameBoost(e.itemId)));
+  if (e.rare) { lo = .85; hi = 1.35; n += 1; }
   if (e.grow) hi += .1;
   return { lo, hi, n };
 }
@@ -5603,7 +5603,7 @@ const HELP = [
     ['Asta firmata', 'Porta il tuo nome: i pezzi che vendi costruiscono la tua fama in quello stile, e chi ti conosce paga di più.'],
     ['Svendita', 'Per liberarti della roba: non conta per la fama, né in bene né in male.'],
     ['Il minimo', 'Di base è quello che hai pagato più il 10%, ma mai sopra la stima (un pezzo raro un po’ sopra): se l’hai pagato tanto, alzalo tu a tuo rischio. I pallini ti dicono quanto è probabile che venda; «Minimo alto» ti avvisa quando è difficile.'],
-    ['Chi compra nella tua asta', 'Nell’asta firmata arrivano più compratori per i bei pezzi della tua fascia e per quelli preziosi, ancora di più per i pezzi rari (che pagano anche sopra la stima), per chi «Crescerà» e per la tua fama. Un bel pezzo si vende di solito tra il 90% e il 120% della stima, un raro anche di più. In svendita i compratori sono pochi e tirati.'],
+    ['Chi compra nella tua asta', 'Nell’asta firmata arrivano più compratori per i bei pezzi della tua fascia e per quelli preziosi, ancora di più per i pezzi rari (che pagano anche sopra la stima), per chi «Crescerà» e per la tua fama. Un bel pezzo pagato vicino alla stima si vende circa 2 volte su 3, di solito intorno alla stima; un raro più spesso e sopra la stima. In svendita i compratori sono pochi e tirati.'],
     ['Vendere un falso', 'A un compratore del bunker puoi rifilarlo come vero: il gioco ti avvisa che è un falso e parte Persuadilo. Più vale il pezzo, più è difficile. Se lo manchi e se ne accorge: vendita saltata, piccola multa e un po’ di fama in meno.'],
     ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
