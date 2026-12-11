@@ -6656,16 +6656,16 @@ function corpo(host, arma, O = {}) {
   // ---------- lui: raffiche ----------
   function startAttack(wd) {
     let a; do a = ATK[Math.floor(rnd() * ATK.length)]; while (atk && a.k === atk.k && rnd() < .6);
-    atk = { ...a, t1:real + wd, win:Math.min(.45 / SP, wd * .85), done:false }; ph = 'wind'; pose(atk.k);
+    atk = { ...a, t1:real + wd, win:Math.min(.45 / SP, wd * .85) * (.6 + .4 * clamp(me, 0, 100) / 100), done:false }; ph = 'wind'; pose(atk.k);
     if (first) { first = false; atk.t1 = real + wd * 1.6; atk.win = .55 / SP; say(K ? 'Quando affonda, tocca il suo braccio armato' : 'Quando arriva il colpo, toccalo', 1.8); }
   }
   function startFlurry(fast) {
-    flLeft = K ? 1 + Math.floor(rnd() * (2 + band * .5)) : Math.floor(rnd() * (2 + band * .4));
+    flLeft = K ? 1 + Math.floor(rnd() * (2 + band * .8)) : Math.floor(rnd() * (2 + band * .7));   // 12/12: dal ricettatore in su raffiche più lunghe
     startAttack((fast ? .5 : .68 + rnd() * .3) / SP);
   }
   const strikeStart = () => atk.t1 - .26 / SP;
   function afterStrike() {
-    if (flLeft > 0) { flLeft--; nextInFlurry = true; ph = 'recover'; until = real + (.1 + rnd() * .12) / SP; }
+    if (flLeft > 0) { flLeft--; nextInFlurry = true; ph = 'recover'; until = real + (.1 + rnd() * .12) * (1 - .06 * band) / SP; }
     else { nextInFlurry = false; ph = 'recover'; until = real + .25; }
   }
   function addSplats(n) { for (let i = 0; i < n; i++) { const e = rnd() < .7, a = rnd() * 7; splats.push({ x:e ? W / 2 + Math.cos(a) * W * (.42 + rnd() * .2) : W * (.2 + rnd() * .6), y:e ? H / 2 + Math.sin(a) * H * (.4 + rnd() * .15) : H * (.2 + rnd() * .6), r:20 + rnd() * (e ? 70 : 34), blobs:Array.from({ length:5 }, () => [(rnd() - .5) * 1.2, (rnd() - .5) * 1.2, .3 + rnd() * .5]), a:.6 + rnd() * .4 }); } if (splats.length > 22) splats.splice(0, splats.length - 22); }
@@ -6682,7 +6682,15 @@ function corpo(host, arma, O = {}) {
     down = null; trail = []; hand = null; gun = { calm:real + 1.2, goT:real + 2.4 + rnd() * 1.8, hisT:[1.3, 1.2, 1.12, 1.05, .98][band] + rnd() * .1 + (100 - him) / 100 * .3, tremble:Math.min(1, (100 - me) / 70), drawn:false, drawT:-1, spot:null, over:false, deadT:-1, muzzle:0, my:0 };
   }
   const gunBox = () => ({ x:rx(), top:RB - RH, h:RH });
-  function spotXY() { const b = gunBox(), s = gun.spot, T = gun.tremble; return { x:b.x + s.ox * b.h + (Math.sin(real * 3.3) + Math.sin(real * 1.7)) * T * 6, y:b.top + s.oy * b.h + (Math.cos(real * 2.9) + Math.sin(real * 1.3)) * T * 5 }; }
+  const GPTS = [['testa', 0, .085, 13], ['corpo', 0, .3, 20], ['corpo', .05, .42, 20], ['braccio', -.17, .28, 17], ['braccio', .17, .28, 17], ['gamba', -.07, .75, 18]];
+  function spotMove() {   // 12/12: il bersaglio si muove da un punto all'altro del rivale
+    const s = gun.spot, dt = Math.min(.05, Math.max(0, real - (s.lt ?? real))); s.lt = real; if (!s.v || gun.over) return;
+    let P = GPTS[s.ti], dx = P[1] - s.ox, dy = P[2] - s.oy, d = Math.hypot(dx, dy);
+    if (d < .012 || rnd() < dt * s.jerk) { let k; do k = Math.floor(rnd() * GPTS.length); while (k === s.ti); s.ti = k; P = GPTS[k]; dx = P[1] - s.ox; dy = P[2] - s.oy; d = Math.hypot(dx, dy) || 1; }
+    const st = Math.min(d, s.v * dt); s.ox += dx / d * st; s.oy += dy / d * st;
+    const n = GPTS.reduce((a, q) => Math.hypot(q[1] - s.ox, q[2] - s.oy) < Math.hypot(a[1] - s.ox, a[2] - s.oy) ? q : a); s.zone = n[0]; s.r = n[3] + (4 - band) * 1.5;
+  }
+  function spotXY() { spotMove(); const b = gunBox(), s = gun.spot, T = gun.tremble; return { x:b.x + s.ox * b.h + (Math.sin(real * 3.3) + Math.sin(real * 1.7)) * T * 6, y:b.top + s.oy * b.h + (Math.cos(real * 2.9) + Math.sin(real * 1.3)) * T * 5 }; }
   function gunShootsMe(why) {
     if (gun.over) return; gun.over = true; ph = 'end'; pose(G.aim); gun.muzzle = .18; flash = .7; shake = .9; fog = 1; me = 0; hud(); burst(W / 2, H * .55, '#ef6a4c', 30, 380);
     winWhy = why; setTimeout(() => end(false), 1300);
@@ -6704,7 +6712,7 @@ function corpo(host, arma, O = {}) {
     if (real < gun.goT) { if (up) gunShootsMe('Hai estratto prima del verde.'); return; }
     if (len < 30) return;   // 10/12: un tocco o uno swipe cortissimo non vale niente (non ti fa sparare addosso)
     if (!up) return gunShootsMe('Swipe sbagliato: per estrarre devi strisciare in su.');
-    if (!gun.drawn) { gun.drawn = true; gun.drawT = real; const o = [['testa', 0, .085, 13], ['corpo', 0, .3, 20], ['corpo', .05, .42, 20], ['braccio', -.17, .28, 17], ['braccio', .17, .28, 17], ['gamba', -.07, .75, 18]][Math.floor(rnd() * 6)]; gun.spot = { zone:o[0], ox:o[1], oy:o[2], r:o[3] + (4 - band) * 1.5 }; }
+    if (!gun.drawn) { gun.drawn = true; gun.drawT = real; const k0 = Math.floor(rnd() * 6), o = GPTS[k0], hurt = 1 - clamp(me, 0, 100) / 100; gun.spot = { zone:o[0], ox:o[1], oy:o[2], r:o[3] + (4 - band) * 1.5, ti:(k0 + 1 + Math.floor(rnd() * 5)) % 6, v:.12 + .55 * hurt + .04 * band, jerk:hurt > .4 ? 1.2 * hurt : 0 }; }   // lento se hai preso pochi colpi, veloce e a scatti se ne hai presi tanti
   }
   // ---------- tu ----------
   function inZone(p) {
@@ -6850,7 +6858,7 @@ function corpo(host, arma, O = {}) {
     rdt *= slow; real += rdt; swapT += rdt;
     if (gun) { gun.muzzle -= dt; gun.my -= dt; }
     shake = Math.max(0, shake - dt * 1.6); flash -= dt * 1.6; zoom = Math.max(0, zoom - dt * .5); msgT -= dt; bigT -= dt; kb *= Math.pow(.02, rdt); hitT -= dt;
-    stam = Math.min(1, stam + dt * .55);
+    stam = Math.min(1, stam + dt * .42);
     if (real - lastHurt > 1.6) fog = Math.max(0, fog - dt * .045);   // si schiarisce piano, solo se non ti colpisce
     if (fog < .02) splats = [];
     // si sposta sempre un po', come chi cerca l'apertura
@@ -6864,7 +6872,7 @@ function corpo(host, arma, O = {}) {
     if (ph !== 'end') {
       if (ph === 'wind') { if (real >= strikeStart() && !atk.done) { pose(atk.s); if (!K) slow = .8; } if (real > atk.t1 + .06 && !atk.done) { atk.done = true; slow = 1; hisHit(); } }
       if (ph === 'open' && real >= until) { slow = 1; ph = 'recover'; nextInFlurry = false; until = real + .2; say(combo > 1 ? `${combo} ${K ? 'tagli' : 'colpi'}` : 'Si è ripreso', .7); }
-      if (ph === 'recover' && real >= until) { if (nextInFlurry) { nextInFlurry = false; startAttack((.48 + rnd() * .18) / SP); } else { ph = 'idle'; until = real + (.3 + rnd() * .5) / SP; pose(IDLE()); } }
+      if (ph === 'recover' && real >= until) { if (nextInFlurry) { nextInFlurry = false; startAttack((.48 + rnd() * .18) / SP); } else { ph = 'idle'; until = real + (.3 + rnd() * .5) * (1 - .1 * band) / SP; pose(IDLE()); } }
       if (O.unica && arma === 'pugni' && (real - t0 > 14 || him < 62) && (ph === 'idle' || ph === 'recover')) toKnife();
       if (O.unica && arma === 'coltello' && (real - weaponT > 16 || him < 28) && (ph === 'idle' || ph === 'recover')) toGun();
       if (ph === 'swap' && real >= until) { ph = 'idle'; until = real + .3; }
