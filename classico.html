@@ -4336,6 +4336,7 @@ const A = {
     G.personal += o.amount; if (oe) nickSale(oe.itemId, o.amount); removeEntry(o.uid); G.stats.sold++; hush(`Venduto a ${o.buyer}: +${eur(o.amount)}${lost ? ` · ${lost === 1 ? 'l’altra offerta' : `le altre ${lost} offerte`} sullo stesso pezzo è decaduta` : ''}`); render(); flashMoney(); fakeOutcome(o.buyer);
   },
   rejectOffer(id) { if (G.state !== 'HUB') return; G.offers = G.offers.filter(o => o.id !== id); render(); },
+  rejectWant(id) { if (G.state !== 'HUB') return; G.wants = (G.wants || []).filter(w => w.id !== id); save(); render(); },
   toggleAuto() { if (G.state !== 'HUB') return; G.auto = !G.auto; hush(G.auto ? 'Ricerca automatica attiva: tutti i pezzi cercano acquirenti' : 'Ricerca automatica spenta'); render(); },
   wait() { if (G.state !== 'HUB') return; nextDay(); hush(`Giorno ${G.day}`); render(); },
   waitUntil() {
@@ -5867,7 +5868,7 @@ function vBunker() {
         <div><b>${esc(w.buyer)}</b>${w.ama ? ' <span class="tag rare">Amatore</span>' : ''} cerca<div style="font-weight:600">${esc(wantLabel(w))}</div><div class="note">${left <= 0 ? 'ultimo giorno' : `ancora ${left} ${left === 1 ? 'giorno' : 'giorni'}`}</div></div>
         <div class="amt num" style="font-size:20px">${have.length ? 'Ce l’hai' : '<span class="muted" style="font-size:15px">Non ce l’hai</span>'}</div>
         ${have.length ? `<div class="btns" style="flex-direction:column">${have.length > 1 ? '<div class="samepiece" style="font-size:13px">Ne compra <b style="color:var(--gold-hi)">uno solo</b>: scegli quale vendergli, gli altri restano a te</div>' : ''}${have.slice(0, 3).map(e => { const pr = wantPrice(w, e.itemId), d = pr - e.cost;
-          return `<div class="wantline"><div><b>${esc(BY_ID[e.itemId].name)}</b><div class="pp num"><span>Pagato <b>${eur(e.cost)}</b></span><span>Offre <b>${eur(pr)}</b></span></div>${reservedTxt(e)}${rivalsTxt(e, w.id, pr)}</div>${diffB(d)}<button class="btn ${reservedFor(e).length ? 'btn-ghost' : 'btn-go'} btn-sm" data-act="sellWant" data-id="${w.id}" data-u="${e.uid}">Vendi</button></div>`; }).join('')}</div>` : ''}</div>`; }).join('');
+          return `<div class="wantline"><div><b>${esc(BY_ID[e.itemId].name)}</b><div class="pp num"><span>Pagato <b>${eur(e.cost)}</b></span><span>Offre <b>${eur(pr)}</b></span></div>${reservedTxt(e)}${rivalsTxt(e, w.id, pr)}</div>${diffB(d)}<button class="btn ${reservedFor(e).length ? 'btn-ghost' : 'btn-go'} btn-sm" data-act="sellWant" data-id="${w.id}" data-u="${e.uid}">Vendi</button></div>`; }).join('')}</div>` : ''}<div class="btns"><button class="btn btn-ghost btn-sm" data-act="rejectWant" data-id="${w.id}">Rifiuta</button></div></div>`; }).join('');   // 11/12: una richiesta che non ti interessa la togli
     body = `<p class="note">Compratori che cercano qualcosa di preciso. Quanto pagano lo scopri solo quando hai il pezzo: di solito bene, ma a volte molto meno o molto di più. Ne arrivano di nuove con i giorni.</p>
       <div class="offers">${list || '<div class="card empty">Nessuna richiesta al momento.</div>'}</div>`;
   } else if (G.btab === 'offerte') {
@@ -6477,7 +6478,7 @@ document.addEventListener('click', e => {
     case 'boxSell': return A.boxSell();
     case 'pitchTap': return A.pitchTap();
     case 'sellNow': case 'toggleList': case 'split': case 'appraiseItem': case 'mySel': return A[act](d.u);
-    case 'acceptOffer': case 'rejectOffer': return A[act](d.id);
+    case 'acceptOffer': case 'rejectOffer': case 'rejectWant': return A[act](d.id);
     case 'sellWant': return A.sellWant(d.id, d.u);
     case 'sellForce': return d.k === 'sellWant' ? A.sellWant(d.id, d.u, true) : d.k === 'acceptOffer' ? A.acceptOffer(d.id, true) : A.sellNow(d.u, true);
     case 'bribe': return A.bribe(d.k, d.city);
