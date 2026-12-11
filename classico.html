@@ -2411,7 +2411,7 @@ const CFG = {
     { name:'Broker',        min:28, minEst:8000,  maxEst:150000 },
     { name:'Intoccabile',   min:45, minEst:30000, maxEst:Infinity }
   ],
-  luckyP: 0.02, wantNudge: 0.45, sigP: 0.6, /* territorio: spesso, non sempre, c'è il pezzo tipico del posto (non scritto) */ /* il colpo: un lotto su ~50 viene dalla fascia sopra, senza avvisi */
+  luckyP: 0.02, wantNudge: 0.3, sigP: 0.6, /* territorio: spesso, non sempre, c'è il pezzo tipico del posto (non scritto) */ /* il colpo: un lotto su ~50 viene dalla fascia sopra, senza avvisi */
   repDeliver: 3, repBonusMargin: 0.35, repAbandon: 3,
   /* livello da 1 a 99; ogni 20 una categoria (ranks). Tarato con la simulazione del 5/11/2026 */
   // Padrino e Pezzo grosso (23/11): probabilità per fascia, quanto pagano (× il budget normale), pazienza e punizioni
@@ -3809,11 +3809,11 @@ function genSession(c) {
 function pickCat(w) { const r = rnd(); let acc = 0; for (const k of Object.keys(w)) { acc += w[k]; if (r < acc) return k; } return 'antichita'; }
 // pezzo raro solo dove ha senso: animali, orologi, arte, memorabilia… sul tech quasi mai (solo vecchi pezzi storici di valore)
 const rareW = it => { const w = CFG.rareCatW[it.cat] ?? 1; if (it.cat === 'tech') return it.tags.includes('vintage') && it.est >= 800 ? w : 0; if (it.cat === 'tcg') return it.est >= 300 ? w : 0; return w; };
-// 10/12: al massimo 2 sale a vuoto di fila per un incarico: alla terza il pezzo c'è (poi te lo giochi coi rivali come sempre)
+// al massimo 3 sale a vuoto di fila per un incarico (12/12, prima 2): alla quarta il pezzo c'è (poi te lo giochi coi rivali come sempre)
 function dryCheck(c, s) {
   const rest = s.lots.slice(s.idx), fit = inc => rest.some(l => matches(l.itemId, inc) && l.floor <= inc.budget);
   let need = null;
-  for (const inc of G.incs) { if (fit(inc)) { inc.dry = 0; continue; } if ((inc.dry || 0) >= 2 && (!need || inc.dry > need.dry)) need = inc; else inc.dry = (inc.dry || 0) + 1; }
+  for (const inc of G.incs) { if (fit(inc)) { inc.dry = 0; continue; } if ((inc.dry || 0) >= 3 && (!need || inc.dry > need.dry)) need = inc; else inc.dry = (inc.dry || 0) + 1; }
   if (!need || rest.length < 2) return;
   const band = CFG.ranks[c.rank - 1], mid = (band.minEst + band.maxEst) / 2;
   const pool = CATALOG.filter(it => !it.set && matches(it.id, need) && it.est <= need.budget).sort((a, b) => Math.abs(Math.log(a.est / mid)) - Math.abs(Math.log(b.est / mid))).slice(0, 3);
@@ -3995,7 +3995,8 @@ const cert = e => e.appraised === 'vero' ? CFG.certBonus : 1; // il certificato 
 const marketVal = e => e.fake && e.appraised === 'falso' && BY_ID[e.itemId].box ? r10(BY_ID[e.itemId].est * 0.5) : e.fake && e.appraised === 'falso' ? fakeVal(e) : r10(BY_ID[e.itemId].est * mkt(BY_ID[e.itemId].cat) * cert(e));
 const appraisalCost = itemId => Math.max(CFG.appraisalMin, r10(BY_ID[itemId].est * CFG.appraisalRate));
 /* pazienza del cliente: 0 = appena accettato, 1 = al limite */
-const patDays = i => i && i.boss ? CFG.boss.patience : CFG.patienceDays;
+const bribeCost = k => CFG.bribe[k] * rank() * (k === 'soffiata' && G.inc && G.inc.boss === 'padrino' ? 2 : 1);   // 12/12: per il Padrino la soffiata costa il doppio
+const patDays = i => i && i.boss ? (i.boss === 'padrino' ? CFG.boss.patience - 2 : CFG.boss.patience) : CFG.patienceDays;   // 12/12: il Padrino ha meno pazienza
 const patience = () => G.inc ? Math.min(1, (G.day - G.inc.startDay) / patDays(G.inc)) : 0;
 const patColor = f => `hsl(${Math.round(125 * (1 - f))} 72% 52%)`;
 const patWord = f => f < 0.3 ? 'tranquillo' : f < 0.6 ? 'aspetta' : f < 0.85 ? 'impaziente' : 'al limite';
@@ -4265,11 +4266,11 @@ const A = {
     if (G.personal < fee && !inc) return toast('I tuoi non bastano: scegli da quale cliente prendere il resto');
     const pm = Math.min(G.personal, fee); spend(fee, inc || true); if (inc) G.act = inc.id; G.city = id; G.pos = id; setPayDefault();
     dryCheck(c, s);
-    if (G.intel[id].banditore) { s.lots.forEach((l, i) => { if (i >= s.idx && l.rivalT != null && l.bribeRoll < 0.6) l.rivalT = null; }); G.intel[id].banditore = false; }
+    if (G.intel[id].banditore) { s.lots.forEach((l, i) => { if (i >= s.idx && l.rivalT != null && l.bribeRoll < 0.6) { l.rivalT = null; l.incAdj = true; } }); G.intel[id].banditore = false; }
     G.state = 'LOT_PREVIEW'; render(); window.scrollTo(0, 0); hush(`Trasferta a ${c.name}: −${eur(fee)}${inc ? ` · ${eur(pm)} tuoi + ${eur(fee - pm)} dal budget ${incNum(inc)}` : ''}`); flashMoney();
   },
   payWith(v) { if (!G.incs.length || !['LOT_PREVIEW', 'LOT_RUNNING', 'TRADE'].includes(G.state)) return; G.payMine = v === 'mio'; if (v !== 'mio' && incOf(v)) G.act = v; if (G.trade) G.trade.draft = Math.min(G.trade.draft, W()); render(); },
-  start() { if (G.state !== 'LOT_PREVIEW' || !curLot()) return; G.state = 'LOT_RUNNING'; render(); showPrice(); startRun(); },
+  start() { if (G.state !== 'LOT_PREVIEW' || !curLot()) return; rivalsForInc(curLot()); G.state = 'LOT_RUNNING'; render(); showPrice(); startRun(); },
   buy() {
     if (G.state !== 'LOT_RUNNING') return;
     const lot = curLot(), t = elapsed();
@@ -4354,7 +4355,7 @@ const A = {
   },
   bribe(kind, cityId) {
     if (G.state !== 'HUB') return;
-    const cost = CFG.bribe[kind] * rank();
+    const cost = bribeCost(kind);
     if (!canPayInfo(cost)) return toast('Non hai abbastanza, nemmeno col budget del cliente');
     if (kind === 'soffiata') {
       if (!G.inc) return toast('Prima prendi un incarico');
@@ -4535,6 +4536,14 @@ function consume(lot) { const s = sess(); if (s && s.lots[s.idx] === lot) s.idx+
 function closeVisit() {
   const s = sess(); if (!s) return;
   s.open = false; s.reopen = G.day + 1 + CFG.reopenDays; G.intel[G.city].catalog = false; G.city = null; G.trade = null; nextDay();
+}
+// 12/12: sul pezzo che ti serve i rivali entrano un po' prima e più spesso (col Padrino un po' di più): trovarlo non vuol dire averlo
+function rivalsForInc(lot) {
+  if (!lot || lot.incAdj || lot.hype) return; lot.incAdj = true;
+  const inc = G.incs.find(i => matches(lot.itemId, i)); if (!inc) return;
+  const pad = inc.boss === 'padrino', E = lot.est || BY_ID[lot.itemId].est, at = tgt => +Math.min(lot.dur * .97, Math.max(lot.dur * .14, lot.dur * (lot.start - tgt) / Math.max(1, lot.start - lot.floor))).toFixed(3);
+  if (lot.rivalT == null) { if (rnd() < (pad ? .4 : .25)) lot.rivalT = at(E * U([.88, 1.02])); }
+  else lot.rivalT = +Math.max(lot.dur * .14, lot.rivalT * (pad ? .85 : .92)).toFixed(3);
 }
 function nextLot() { closeSheet(); G.trade = null; G.state = curLot() ? 'LOT_PREVIEW' : 'SESSION_CLOSED'; if (curLot()) setPayDefault(); render(); window.scrollTo({ top:0 }); }
 function acquire(lot, price, via) {
@@ -5912,7 +5921,7 @@ function vBunker() {
   } else if (G.btab === 'informatori') {
     const r = rank(), open = CITIES.filter(c => c.rank <= r && G.sessions[c.id].open);
     const chips = (kind, dis) => `<div class="chips">${open.map(c => `<button data-act="bribe" data-k="${kind}" data-city="${c.id}" ${dis(c) ? 'disabled' : ''}>${c.name}</button>`).join('') || '<span class="note">Nessuna sala aperta oggi.</span>'}</div>`;
-    const cost = k => CFG.bribe[k] * r, poor = k => !canPayInfo(cost(k));
+    const cost = k => bribeCost(k), poor = k => !canPayInfo(cost(k));
     body = mysteryCard() + `<p class="note">Si pagano con i soldi tuoi; se non bastano, il resto lo prendi dal budget del cliente. Costano di più man mano che sali di rango.</p><div class="informers">
       <div class="card informer"><div class="ic-w">${ic('occhio')}</div><div><h3>La soffiata</h3><p class="note">Ti dice in quali sale aperte oggi c’è un pezzo per il tuo incarico.</p></div>
         <div class="foot">${soffValid() ? '<button class="btn btn-ghost btn-sm" data-act="bribe" data-k="soffiata">Rivedi la soffiata</button>' : `<button class="btn btn-go btn-sm" data-act="bribe" data-k="soffiata" ${!G.inc || poor('soffiata') ? 'disabled' : ''}>Paga ${eur(cost('soffiata'))}</button>`}${G.inc ? '' : '<span class="note">Serve un incarico in corso.</span>'}</div></div>
