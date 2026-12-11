@@ -4540,7 +4540,7 @@ function nextLot() { closeSheet(); G.trade = null; G.state = curLot() ? 'LOT_PRE
 function acquire(lot, price, via) {
   const mineNow = payer() === 'mio';
   const borrowed = spend(price);
-  const e = { uid:uid('b'), itemId:lot.itemId, cost:price, mine:mineNow, incId:G.inc ? G.inc.id : null, day:G.day, listed:false, fake:!!lot.fake, appraised:lot.appraised || null, rare:!!lot.rare };
+  const e = { uid:uid('b'), itemId:lot.itemId, cost:price, mine:mineNow, incId:G.inc ? G.inc.id : null, day:G.day, listed:false, fake:!!lot.fake, appraised:lot.appraised || null, rare:!!lot.rare, grow:!!lot.grow };
   G.bunker.push(e); note(`Comprato ${nm(lot.itemId)} a ${eur(price)} ${e.mine ? 'per te' : 'col budget'}${borrowed ? ` (di cui ${eur(borrowed)} presi dal budget del cliente)` : ''}${via === 'trattativa' ? ', in trattativa' : ''}`);
   G.result = { kind:'won', lot, price, via, entry:e.uid, mine:e.mine, borrowed };
   G.state = 'LOT_RESULT'; render(); flashMoney(); window.scrollTo({ top:0 });
@@ -4566,10 +4566,10 @@ function myNext() {
   while (M.pos < M.queue.length && !G.bunker.find(x => x.uid === M.queue[M.pos])) M.pos++;
   if (M.pos >= M.queue.length) { stopLoop(); M.phase = 'done'; myCred(M); myLevel(M); render(); return; }
   const e = G.bunker.find(x => x.uid === M.queue[M.pos]), it = BY_ID[e.itemId], mv = it.est * mkt(it.cat);
-  const a1 = U([0.6, 1.1]), a2 = U([0.6, 1.1]), amP = myAmP(e, M.kind), am = rnd() < amP, af = U(e.rare || fameBoost(e.itemId) >= 2 ? CFG.amatoreRare : CFG.amatoreFactor);
+  const bd = myBid(e, M.kind), best = Math.max(...Array.from({ length:bd.n }, () => U([bd.lo, bd.hi]))), amP = myAmP(e, M.kind), am = rnd() < amP, af = U(e.rare || fameBoost(e.itemId) >= 2 ? CFG.amatoreRare : CFG.amatoreFactor);
   const fame = M.kind === 'svendita' ? 1 : 1 + 0.07 * fameBoost(e.itemId);
   // un falso nella tua asta passa per vero: chi lo compra a volte lo fa periziare (più vale, più controlla) e ti becca
-  const res = r10(mv * (e.fake ? 1 : fame) * (am && !e.fake ? af : Math.max(a1, a2))), caught = !!e.fake && rnd() < fakeCheckP(it.est);
+  const res = r10(mv * (e.fake ? 1 : fame) * (am && !e.fake ? Math.max(af, best) : best)), caught = !!e.fake && rnd() < fakeCheckP(it.est);
   const floor = M.mins && M.mins[e.uid] != null ? M.mins[e.uid] : myDefMin(e), start = myStart(e, floor), dur = CFG.myAuctionDur;
   M.cur = { uid:e.uid, itemId:e.itemId, cost:e.cost || 0, am: am && !e.fake, caught, start, floor, dur, saleT: res < floor ? null : Math.max(0.6, dur * (start - res) / Math.max(1, start - floor)) };
   M.phase = 'run'; render(); startRun();
@@ -4618,15 +4618,25 @@ const myStima = e => r10(BY_ID[e.itemId].est * mkt(BY_ID[e.itemId].cat));
 // minimo di base: quello che hai pagato più il 10% (copre la commissione, non ci perdi);
 // un pezzo avuto gratis si tratta come un lotto di sala: minimo come in sala
 function myDefMin(e) { const it = BY_ID[e.itemId], s = myStima(e);
-  if (e.cost > 0) return Math.min(s * CFG.myMinCap, r10(e.cost * (1 + CFG.myMinMarkup)));
+  if (e.cost > 0) return Math.min(r10(s * (e.rare ? 1.2 : 1)), r10(e.cost * (1 + CFG.myMinMarkup)));   // 11/12: di base mai oltre il valore (un raro poco sopra): sopra lo alzi tu
   const f = CFG.floorByCat[it.cat] || CFG.floorFactor; return r10(s * (f[0] + f[1]) / 2); }
 // partenza: la regola di sempre (140% della stima), ma sempre ben sopra il minimo
 const myStart = (e, min) => r10(Math.max(myStima(e) * 1.4, min * 1.35));
 // probabilità che venda col minimo scelto (compratore normale o amatore, più la fama nell'asta firmata)
 function myAmP(e, kind) { if (kind === 'svendita') return 0; const fb = fameBoost(e.itemId);
   return Math.min(0.45, CFG.amatoreChance * 0.6 + 0.06 * fb + (e.rare ? 0.18 : 0)); }
-function mySellP(e, min, kind) { const f = kind === 'svendita' ? 1 : 1 + 0.07 * fameBoost(e.itemId), x = min / (myStima(e) * f);
-  const pn = x <= 0.6 ? 1 : x >= 1.1 ? 0 : 1 - ((x - 0.6) / 0.5) ** 2, [a, b] = CFG.amatoreFactor, pa = Math.min(1, Math.max(0, (b - x) / (b - a)));
+// 11/12: nell'asta firmata partecipano più compratori, di più per i bei pezzi (della tua fascia o preziosi),
+// per i pezzi rari (che pagano anche di più) e per la tua fama; in svendita restano pochi e tirati
+function myBid(e, kind) {
+  if (kind === 'svendita') return { lo:.6, hi:1.1, n:2 };
+  const it = BY_ID[e.itemId], R = CFG.ranks[rankIdx()];
+  let lo = .72, hi = 1.18, n = 2 + (it.est >= R.minEst ? 1 : 0) + (it.est >= R.maxEst * .4 ? 1 : 0) + Math.min(2, Math.floor(fameBoost(e.itemId)));
+  if (e.rare) { lo = .9; hi = 1.45; n += 2; }
+  if (e.grow) hi += .1;
+  return { lo, hi, n };
+}
+function mySellP(e, min, kind) { const f = kind === 'svendita' ? 1 : 1 + 0.07 * fameBoost(e.itemId), x = min / (myStima(e) * f), bd = myBid(e, kind);
+  const pn = 1 - Math.min(1, Math.max(0, (x - bd.lo) / (bd.hi - bd.lo))) ** bd.n, [a, b] = CFG.amatoreFactor, pa = Math.min(1, Math.max(0, (b - x) / (b - a)));
   const amP = myAmP(e, kind), [ra, rb] = e.rare || fameBoost(e.itemId) >= 2 ? CFG.amatoreRare : CFG.amatoreFactor, pr = Math.min(1, Math.max(0, (rb * (kind === 'svendita' ? 1 : 1) - x) / (rb - ra)));
   return amP * pr + (1 - amP) * pn; }
 function myReadName() { const el = document.getElementById('pname'); if (el) { const n = el.value.trim().replace(/\s+/g, ' ').slice(0, 18); if (n) G.name = n; } }
@@ -5592,7 +5602,8 @@ const HELP = [
     ['La tua asta', 'Con almeno 5 pezzi organizzi un’asta tutta tua.'],
     ['Asta firmata', 'Porta il tuo nome: i pezzi che vendi costruiscono la tua fama in quello stile, e chi ti conosce paga di più.'],
     ['Svendita', 'Per liberarti della roba: non conta per la fama, né in bene né in male.'],
-    ['Il minimo', 'Di base è quello che hai pagato più il 10%: non ci perdi. Alzalo per vendere bene; sopra la stima compra solo un amatore. I pallini ti dicono quanto è probabile che venda.'],
+    ['Il minimo', 'Di base è quello che hai pagato più il 10%, ma mai sopra la stima (un pezzo raro un po’ sopra): se l’hai pagato tanto, alzalo tu a tuo rischio. I pallini ti dicono quanto è probabile che venda; «Minimo alto» ti avvisa quando è difficile.'],
+    ['Chi compra nella tua asta', 'Nell’asta firmata arrivano più compratori per i bei pezzi della tua fascia e per quelli preziosi, ancora di più per i pezzi rari (che pagano anche sopra la stima), per chi «Crescerà» e per la tua fama. Un bel pezzo si vende di solito tra il 90% e il 120% della stima, un raro anche di più. In svendita i compratori sono pochi e tirati.'],
     ['Vendere un falso', 'A un compratore del bunker puoi rifilarlo come vero: il gioco ti avvisa che è un falso e parte Persuadilo. Più vale il pezzo, più è difficile. Se lo manchi e se ne accorge: vendita saltata, piccola multa e un po’ di fama in meno.'],
     ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
@@ -6229,10 +6240,10 @@ function vMy() {
   if (M.phase === 'setup') {
     const list = M.sel.map(u => G.bunker.find(x => x.uid === u)).filter(Boolean), kind = M.kind || 'firmata';
     const dots = p => { const n = p >= .75 ? 3 : p >= .45 ? 2 : p >= .15 ? 1 : 0; return `<span class="pdots" title="Probabilità di vendere">${[0, 1, 2].map(k => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`; };
-    const rows = list.map(e => { const it = BY_ID[e.itemId], st = myStima(e), mn = M.mins[e.uid] ?? myDefMin(e), over = mn > st;
+    const rows = list.map(e => { const it = BY_ID[e.itemId], st = myStima(e), mn = M.mins[e.uid] ?? myDefMin(e), pS = mySellP(e, mn, kind);
       return `<li class="mypc"><div class="ic-w">${ic(it.icon)}</div><div class="mi"><b>${esc(it.name)}</b>
         <div class="my3"><span><small>Pagato</small><b class="c-mine">${e.cost > 0 ? eur(e.cost) : 'gratis'}</b></span><span><small>Stima</small><b class="c-est">${eur(st)}</b></span><span><small>Parte da</small><b class="c-start">${eur(myStart(e, mn))}</b></span></div>
-        ${over ? '<small class="c-gold">Sopra la stima: solo per amatori</small>' : ''}${e.appraised === 'falso' ? '<small class="c-risk">Falso: se lo fanno periziare ti beccano</small>' : ''}</div>
+        ${pS < .3 ? '<small class="c-gold">Minimo alto: difficile da vendere</small>' : ''}${e.rare ? '<small class="c-go">Raro: più compratori, pagano di più</small>' : ''}${e.appraised === 'falso' ? '<small class="c-risk">Falso: se lo fanno periziare ti beccano</small>' : ''}</div>
         <div class="mctl"><span class="eyebrow">Minimo</span><div class="offer"><button class="btn btn-ghost" data-act="myMin" data-u="${e.uid}" data-d="-1" aria-label="Abbassa il minimo">−</button><input value="${eur(mn)}" readonly aria-label="Minimo"><button class="btn btn-ghost" data-act="myMin" data-u="${e.uid}" data-d="1" aria-label="Alza il minimo">+</button></div>${dots(mySellP(e, mn, kind))}</div></li>`; }).join('');
     return `<div class="stack" style="max-width:640px;margin:0 auto"><div class="eyebrow">Asta tua · ${list.length} pezzi</div><h1 style="font-size:clamp(26px,4vw,36px)">Che asta fai?</h1>
       <div class="seg2" role="group"><button class="btn ${kind === 'firmata' ? 'btn-gold' : 'btn-ghost'}" data-act="myKind" data-k="firmata">Asta firmata</button><button class="btn ${kind === 'svendita' ? 'btn-gold' : 'btn-ghost'}" data-act="myKind" data-k="svendita">Svendita</button></div>
