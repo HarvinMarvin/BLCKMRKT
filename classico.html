@@ -3609,9 +3609,9 @@ const boosted = () => (G.falls || 0) > 0 && (G.best || 0) > G.lvl;
 const gateFor = b => { const f = (G.best || 0) >= (b + 1) * 20 ? 0.5 : 1; return { del:Math.ceil(CFG.lv.gateDel[b] * f), val:r100(CFG.lv.gateVal[b] * f) }; };
 const gateOk = b => true;   // 2/12: niente blocco a fine fascia, il minimo di consegne è già nel tetto per consegna
 const lvPoints = (budget, b = rankIdx()) => Math.min(CFG.lv.maxDel, budget / CFG.lv.step[b]);   // livelli guadagnati con un incarico
-function lvGain(pts, val) {
+function lvGain(pts, val, sale) {
   const before = G.lvl;
-  G.bd = (G.bd || 0) + 1; G.bv = (G.bv || 0) + val;
+  if (!sale) { G.bd = (G.bd || 0) + 1; G.bv = (G.bv || 0) + val; }   // le vendite fanno salire ma non contano come consegne per passare di fascia
   if (boosted()) pts *= CFG.lv.boost;
   G.prog = (G.prog || 0) + pts;
   while (G.lvl < 99) {
@@ -4333,7 +4333,7 @@ const A = {
     const oe = G.bunker.find(x => x.uid === o.uid); if (fakeGate(oe, { t:'offer', id, amt:o.amount, buyer:o.buyer })) return;
     if (oe) note(`Venduto ${nm(oe.itemId)} a ${o.buyer}: +${eur(o.amount)}${oe.fake ? ' · era un falso' : ''}`);
     const lost = G.offers.filter(x => x.uid === o.uid && x !== o).length;
-    G.personal += o.amount; if (oe) nickSale(oe.itemId, o.amount); removeEntry(o.uid); G.stats.sold++; hush(`Venduto a ${o.buyer}: +${eur(o.amount)}${lost ? ` · ${lost === 1 ? 'l’altra offerta' : `le altre ${lost} offerte`} sullo stesso pezzo è decaduta` : ''}`); render(); flashMoney(); fakeOutcome(o.buyer);
+    G.personal += o.amount; if (oe) nickSale(oe.itemId, o.amount); const up = saleLv(oe, o.amount); removeEntry(o.uid); G.stats.sold++; hush(`Venduto a ${o.buyer}: +${eur(o.amount)}${saleLvTxt(up)}${lost ? ` · ${lost === 1 ? 'l’altra offerta' : `le altre ${lost} offerte`} sullo stesso pezzo è decaduta` : ''}`); render(); flashMoney(); fakeOutcome(o.buyer);
   },
   rejectOffer(id) { if (G.state !== 'HUB') return; G.offers = G.offers.filter(o => o.id !== id); render(); },
   rejectWant(id) { if (G.state !== 'HUB') return; G.wants = (G.wants || []).filter(w => w.id !== id); save(); render(); },
@@ -4490,7 +4490,7 @@ const A = {
     const amt = wantPrice(w, e.itemId); if (fakeGate(e, { t:'want', id:wid, amt, buyer:w.buyer })) return; G.personal += amt;
     note(`Venduto ${nm(e.itemId)} a ${w.buyer} (richiesta): +${eur(amt)}${e.fake ? ' · era un falso' : ''}`);
     const lost = G.offers.filter(o => o.uid === u).length;
-    nickSale(e.itemId, amt); removeEntry(u); G.wants = G.wants.filter(x => x !== w); G.stats.sold++; closeSheet(); hush(`Venduto a ${w.buyer}: +${eur(amt)}${lost ? ` · ${lost === 1 ? 'l’altra offerta' : `le altre ${lost} offerte`} sullo stesso pezzo è decaduta` : ''}`); render(); flashMoney(); fakeOutcome(w.buyer);
+    nickSale(e.itemId, amt); const up = saleLv(e, amt); removeEntry(u); G.wants = G.wants.filter(x => x !== w); G.stats.sold++; closeSheet(); hush(`Venduto a ${w.buyer}: +${eur(amt)}${saleLvTxt(up)}${lost ? ` · ${lost === 1 ? 'l’altra offerta' : `le altre ${lost} offerte`} sullo stesso pezzo è decaduta` : ''}`); render(); flashMoney(); fakeOutcome(w.buyer);
   },
   // Home: sempre disponibile. Dalla sala chiede conferma; durante il ribasso mette in pausa finché decidi.
   home() {
@@ -4582,6 +4582,10 @@ function myCred(M) {
 }
 // 11/12: l'asta firmata fa salire: i pezzi venduti contano come consegne del loro prezzo;
 // una sola categoria vale 1,5 volte, bei pezzi misti 1,2; al massimo 3 livelli; svendita o più di metà invenduti: niente
+// 11/12: vendere a Richieste e Offerte fa salire in proporzione a quanto ti pagano rispetto alla stima
+// (alla stima come una consegna dello stesso prezzo, sotto meno, sopra fino a 1,5 volte)
+function saleLv(e, amt) { if (!e || G.lvl >= 99) return 0; const est = Math.max(10, marketVal(e)), pts = Math.min(CFG.lv.maxDel, amt / CFG.lv.step[rankIdx()] * Math.min(1.5, amt / est)); return lvGain(pts, amt, true); }
+const saleLvTxt = n => n ? ` · sali di ${n} ${n === 1 ? 'livello' : 'livelli'}` : '';
 function myLevel(M) {
   if (M.kind !== 'firmata' || M.lv != null || !M.results.length) return;
   const sold = M.results.filter(r => r.outcome === 'venduto'); M.lv = 0;
@@ -5617,7 +5621,7 @@ const HELP = [
     ['Mystery box', 'Pezzi a sorpresa a un prezzo che cambia ogni volta. Di solito vale un po’ più o un po’ meno di quanto la paghi. Ogni tanto, a caso, c’è il colpo (2-3 volte il prezzo) o la truffa (con dei falsi): la truffa ti costa meno di quanto ti dà il colpo.'],
     ['Mercato della settimana', 'Per qualche giorno certe cose valgono di più, altre di meno.']]],
   ['Soldi e livello', [
-    ['Livello', 'Sali consegnando ai clienti, e con la tua asta firmata: i pezzi venduti contano come consegne del loro prezzo (una sola categoria vale una volta e mezza, bei pezzi un po’ di più; massimo 3 livelli per asta; svendita o più di metà invenduti non contano). Conta quanto valgono gli incarichi. In ogni fascia un livello costa una cifra fissa di incarichi consegnati (350 €, 2.300 €, 7.000 €, 21.000 €, 75.000 €). Un bell’avanzo e la consegna veloce danno un po’ di più, consegnare all’ultimo meno.'],
+    ['Livello', 'Sali consegnando ai clienti; anche vendere a Richieste e Offerte fa salire, in base a quanto ti pagano rispetto alla stima (alla stima come una consegna dello stesso prezzo, sotto di meno, sopra fino a una volta e mezza); e con la tua asta firmata: i pezzi venduti contano come consegne del loro prezzo (una sola categoria vale una volta e mezza, bei pezzi un po’ di più; massimo 3 livelli per asta; svendita o più di metà invenduti non contano). Conta quanto valgono gli incarichi. In ogni fascia un livello costa una cifra fissa di incarichi consegnati (350 €, 2.300 €, 7.000 €, 21.000 €, 75.000 €). Un bell’avanzo e la consegna veloce danno un po’ di più, consegnare all’ultimo meno.'],
     ['Cambio fascia', 'Una consegna ti fa salire al massimo di 2 livelli e mezzo: per attraversare una fascia servono almeno 8 consegne. Ogni 20 livelli cambiano sale e clienti: quelli di prima non ti chiamano più, arrivano clienti della tua fascia.'],
     ['Debito', 'Se spendi più di quello che hai vai in rosso. Lo ripaghi da Conti, nel bunker.'],
     ['Caduta', 'Rinunciare o far scadere un cliente ti fa scendere di 2, un falso consegnato di 1. Dopo una caduta ogni consegna vale doppio fino al tuo record.'],
