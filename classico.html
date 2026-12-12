@@ -5618,7 +5618,7 @@ const HELP = [
     ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
-    ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, compra il listino della sala e paga gli informatori: costano poco rispetto a quello che rischi.'],
+    ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, paga gli informatori: costano poco rispetto a quello che rischi.'],
     ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker, o fino a 3 insieme: conta quanto lo attira ognuno (lo stesso tipo molto, uno vicino abbastanza, uno lontano poco; gli animali dipende dal carattere; un’arma fuori posto non la conta e lo infastidisce). Se accetta, si prende tutto. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera. Conta quanto il pezzo è vicino a quello che chiedeva: stesso tipo e valore simile lo convincono molto di più. In asta questi pezzi li vedi segnati «Simile».'],
     ['Soprannomi', 'Se vendi tanto di una cosa, in giro ti danno un soprannome: Tic Tac per gli orologi, Canne Mozze per le armi… Se vendi caro diventi il Condor; se svendi tutto ti chiamano Aspirapolvere.'],
     ['Stelle di fama', 'Bronzo, argento e oro, ognuno da 1 a 3 stelle, poi il Platino. Più sali, più pagano i tuoi pezzi in quello stile e più amatori arrivano. Se per un po’ non vendi in quello stile la fama cala piano, ma non perdi mai più di due gradini; dal Platino non scendi sotto l’oro a 3 stelle.'],
@@ -5635,7 +5635,6 @@ const HELP = [
     ['Cofanetti', 'Si possono separare e vendere pezzo per pezzo.']]],
   ['Gli informatori', [
     ['Soffiata', 'Ti dice in quali sale aperte c’è il pezzo che cerchi.'],
-    ['Commesso', 'Ti fa vedere tutti i lotti di una sala prima di entrare.'],
     ['Banditore', 'Alla prossima visita in quella sala molti rivali si fanno da parte.']]],
   ['Gli imprevisti', [
     ['Caduto dal camion', 'Ricomponi il puzzle in 30 secondi e il pezzo è tuo, gratis. Se aspetti troppo, se lo prende un altro.'],
@@ -5671,7 +5670,7 @@ const TIPS = {
   trade:  'Un rivale te l’ha soffiato: puoi trattare per ricomprarlo, o lasciar perdere.',
   bunker: 'Il bunker: qui tieni i tuoi pezzi, li vendi e trovi gli informatori.',
   my:     '<b>La tua asta</b>: firmata per farti un nome, o svendita per liberarti della roba. Il minimo è quello che hai pagato più il 10%; alzalo sui pezzi che vuoi vendere bene.',
-  boss:   '<b>Padrino</b> e <b>Pezzo grosso</b> pagano tanto ma non perdonano: niente falsi, rinunce o ritardi. Fai periziare il pezzo e usa listino e informatori.',
+  boss:   '<b>Padrino</b> e <b>Pezzo grosso</b> pagano tanto ma non perdonano: niente falsi, rinunce o ritardi. Fai periziare il pezzo e usa gli informatori.',
   near:   '<b>Sotto soglia</b>: vale meno di quanto chiede il cliente, e vedi di quanto. Decidi tu: se lo compri, alla consegna lo devi persuadere, e più è sotto più è difficile.'
 };
 let tipNow = '';
@@ -5926,8 +5925,6 @@ function vBunker() {
     body = mysteryCard() + `<p class="note">Si pagano con i soldi tuoi; se non bastano, il resto lo prendi dal budget del cliente. Costano di più man mano che sali di rango.</p><div class="informers">
       <div class="card informer"><div class="ic-w">${ic('occhio')}</div><div><h3>La soffiata</h3><p class="note">Ti dice in quali sale aperte oggi c’è un pezzo per il tuo incarico.</p></div>
         <div class="foot">${soffValid() ? '<button class="btn btn-ghost btn-sm" data-act="bribe" data-k="soffiata">Rivedi la soffiata</button>' : `<button class="btn btn-go btn-sm" data-act="bribe" data-k="soffiata" ${!G.inc || poor('soffiata') ? 'disabled' : ''}>Paga ${eur(cost('soffiata'))}</button>`}${G.inc ? '' : '<span class="note">Serve un incarico in corso.</span>'}</div></div>
-      <div class="card informer"><div class="ic-w">${ic('pergamena')}</div><div><h3>Il commesso</h3><p class="note">Ti passa il catalogo completo di una sala prima che tu entri. ${eur(cost('commesso'))}.</p></div>
-        <div class="foot">${chips('commesso', c => poor('commesso') || G.intel[c.id].catalog)}</div></div>
       <div class="card informer"><div class="ic-w">${ic('mazzetta')}</div><div><h3>Il banditore</h3><p class="note">Alla tua prossima visita in quella sala, molti rivali si faranno da parte. ${eur(cost('banditore'))}.</p></div>
         <div class="foot">${chips('banditore', c => poor('banditore') || G.intel[c.id].banditore)}</div></div></div>`;
   } else {
