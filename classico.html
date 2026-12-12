@@ -3694,6 +3694,7 @@ function fall() {
 /* sale nuove nel mondo e posizione del giocatore per i salvataggi vecchi */
 function migrateWorld() {
   if (!G.pos) G.pos = G.city || 'torino';
+  if (!G.cliSat) { G.cliSat = {}; G.cliFrom = rank(); }   // partite già avviate: le fasce passate non si contano (non sappiamo chi avevi accontentato)
   CITIES.forEach(c => { if (!G.sessions[c.id]) G.sessions[c.id] = genSession(c); if (!G.intel[c.id]) G.intel[c.id] = { catalog:false, banditore:false }; });
 }
 function migrateVariants() {
@@ -4243,7 +4244,7 @@ const A = {
     // Padrino e Pezzo grosso soddisfatti: un regalo e una spinta in più (le persone giuste ora sanno chi sei)
     const gift = inc.boss ? r10(inc.budget * CFG.boss.gift[inc.boss]) : 0; G.personal += gift;
     const pts = G.debt > 0 || caught ? 0 : Math.max(0, Math.min(CFG.lv.maxDel, lvPoints(inc.budget) + (avanzo >= inc.budget * CFG.repBonusMargin ? .4 : 0) + (fast ? .4 : 0)) - (late ? .8 : 0) + (inc.boss ? CFG.boss.bonusPts[inc.boss] : 0));
-    const gain = pts ? lvGain(pts, inc.budget) : 0; G.stats.delivered++;
+    const gain = pts ? lvGain(pts, inc.budget) : 0; G.stats.delivered++; cliSat(inc.clientId);
     G.summary = { inc, itemId:e.itemId, itemCost:e.cost, fromStock:e.mine || e.incId !== inc.id, others:G.bunker.filter(b => b.incId === inc.id).map(b => ({ itemId:b.itemId, mine:b.mine })), avanzo, gain, from, to:G.lvl, pts, boost, gate:atGate(), fast, late, rankUp: rankIdx() > before ? rankIdx() : null };
     G.summary.boss = inc.boss || null; G.summary.gift = gift;
     G.summary.inSala = !!G.city; G.summary.pitch = P ? { hit:!!P.hit, notice:!!P.notice, naive:!!P.naive } : null; G.summary.caught = caught; G.summary.lost = lost;
@@ -5291,7 +5292,7 @@ function trApply() {
   if (S.swap) { swapIt = trSwapItem(S.swap); if (swapIt) cash = S.price - S.swap; }
   cash = Math.min(inc.cash, Math.max(0, cash));
   const back = inc.cash - cash;
-  es.forEach(x => removeEntry(x.uid)); G.personal += cash - S.cost; G.stats.delivered++;
+  es.forEach(x => removeEntry(x.uid)); G.personal += cash - S.cost; G.stats.delivered++; cliSat(inc.clientId);
   if (swapIt) G.bunker.push({ uid:uid('b'), itemId:swapIt.id, cost:r10(S.swap), mine:true, incId:null, day:G.day, listed:false, fake:false, appraised:null });
   const pts = G.debt > 0 ? 0 : Math.max(.1, lvPoints(inc.budget) / 2), gain = pts ? lvGain(pts, cash) : 0;
   G.incs = G.incs.filter(i => i !== inc); G.act = G.incs[0] ? G.incs[0].id : null;
@@ -5588,6 +5589,7 @@ const HELP = [
     ['Pazienza', 'Ogni cliente aspetta qualche giorno. Se scade se ne va, e per un po’ non ti richiama.'],
     ['Pallino del cliente', 'Il pallino accanto al nome dell’incarico è la sua pazienza: verde c’è tempo, arancione sbrigati, rosso sta per andarsene.'],
     ['Più clienti', 'Puoi tenerne più insieme: una sola asta può accontentarne più d’uno.'],
+    ['Accontentali tutti', 'In Clienti vedi chi hai accontentato almeno una volta (verde) e chi ti manca (rosso). Se li accontenti tutti nella tua fascia hai un premio. Quando sali di fascia, quelli che hai saltato non ti chiamano più: restano «Persi».'],
     ['Non se ne intende', 'Ti dà un budget largo e si lascia persuadere più facilmente. Lo riconosci dal nome in verde e dalla scritta “non se ne intende”: è il budget giusto da usare se te ne serve un po’ per te.'],
     ['Sotto soglia', 'Sul lotto vedi di quanto vale meno di quanto chiede. Decidi tu se provarci: alla consegna lo devi persuadere, e più vale meno più è difficile. Chi se ne intende ti scopre più facilmente.']]],
   ['L’asta', [
@@ -5666,7 +5668,7 @@ function helpHTML() {
 /* ---------- primi passi: una nuvoletta, una volta sola ---------- */
 const TIPS = {
   start:  'Hai un dubbio? Tocca <b>?</b> in alto: lì trovi tutte le regole.',
-  client: 'Il cliente ti dà un budget: quello che non spendi è tuo. Ora scegli una sala in <b>Aste</b>.',
+  client: 'Il cliente ti dà un budget: quello che non spendi è tuo. Ora scegli una sala in <b>Aste</b>. Prova ad accontentare ogni cliente almeno una volta: quando sali di fascia, quelli che hai saltato li perdi.',
   lot:    'Premi <b>Avvia asta</b>: il prezzo scende e chi preme Compra per primo se lo prende. Scorri a sinistra per saltare il lotto.',
   trade:  'Un rivale te l’ha soffiato: puoi trattare per ricomprarlo, o lasciar perdere.',
   bunker: 'Il bunker: qui tieni i tuoi pezzi, li vendi e trovi gli informatori.',
@@ -5740,6 +5742,13 @@ function lvPanel() {
 }
 
 /* ---------- clienti ---------- */
+// 12/12: collezione dei clienti: chi hai accontentato almeno una volta; chi salti prima di salire di fascia lo perdi
+function cliSat(id) {
+  G.cliSat = G.cliSat || {}; if (!id || G.cliSat[id]) return; G.cliSat[id] = 1;
+  const c = clientOf(id), fas = CLIENTS.filter(x => x.rank === c.rank);
+  if (fas.every(x => G.cliSat[x.id])) { const bonus = r10(CFG.lv.step[c.rank - 1] * 2); G.personal += bonus; note(`Hai accontentato tutti i clienti della fascia: +${eur(bonus)}`);
+    setTimeout(() => notify('Tutti accontentati', `Ogni cliente di questa fascia è passato da te almeno una volta. Premio: <b class="c-go">+${eur(bonus)}</b>.${CLIENTS.every(x => G.cliSat[x.id]) ? ' E sono tutti, dal primo all’ultimo: la collezione è completa.' : ''}`), 600); }
+}
 function vClienti() {
   const full = G.incs.length >= CFG.maxClients, act0 = G.act;
   const active = G.incs.map(I => { G.act = I.id; return (() => { const c = clientOf(G.inc.clientId), spent = G.inc.budget - G.inc.cash;
@@ -5760,7 +5769,8 @@ function vClienti() {
         <button class="btn btn-gold btn-sm" data-act="accept" data-id="${o.id}" ${full ? 'disabled' : ''}>Accetta</button></div>
     </article>`; }).join('');
   const roster = CLIENTS.map(c => `<div><span class="${c.rank <= rank() ? '' : 'muted'}">${ic(c.rank <= rank() ? c.icon : 'lucchetto')}</span>
-      <span>${esc(c.name)} <small>· ${esc(c.city)}</small></span><span class="lk">${c.rank > rank() ? `Livello ${(c.rank - 1) * 20} · ${CFG.ranks[c.rank - 1].name}` : coldLeft(c.id) ? `<span class="c-risk">Deluso · ancora ${coldLeft(c.id)} gg</span>` : 'Disponibile'}</span></div>`).join('');
+      <span>${esc(c.name)} <small>· ${esc(c.city)}</small></span><span class="lk">${c.rank > rank() ? `Livello ${(c.rank - 1) * 20} · ${CFG.ranks[c.rank - 1].name}` : (G.cliSat || {})[c.id] ? `<b class="c-go">Accontentato</b>${coldLeft(c.id) ? ` <span class="c-risk">· deluso, ancora ${coldLeft(c.id)} gg</span>` : ''}` : c.rank < (G.cliFrom || 1) ? '<span class="muted">Prima del conteggio</span>' : c.rank < rank() ? '<span class="muted">Perso</span>' : coldLeft(c.id) ? `<span class="c-risk">Da accontentare · deluso, ancora ${coldLeft(c.id)} gg</span>` : '<span class="c-risk">Da accontentare</span>'}</span></div>`).join('');
+  const nSat = CLIENTS.filter(c => (G.cliSat || {})[c.id]).length;
   return `<div class="stack" style="gap:22px">
     <div class="sec-h"><div><div class="eyebrow">Giorno ${G.day}</div><h1>${G.incs.length > 1 ? `I tuoi incarichi · ${G.incs.length} di ${CFG.maxClients}` : G.inc ? 'Il tuo incarico' : 'Scegli un cliente'}</h1></div>
     </div>
@@ -5769,7 +5779,7 @@ function vClienti() {
       <div class="row" style="margin-top:10px">${G.personal > 0 ? `<button class="btn btn-gold btn-sm" data-act="payDebt" data-all="1">${G.personal >= G.debt ? `Salda coi tuoi soldi · ${eur(G.debt)}` : `Paga coi tuoi soldi · ${eur(G.personal)}`}</button>` : '<span class="note">Non hai soldi tuoi: vendi qualcosa dal bunker.</span>'}</div></div>` : ''}
     ${active}
     <div class="stack"><div class="eyebrow">${full ? `Altre richieste · hai già ${CFG.maxClients} incarichi, consegnane uno per accettarne altri` : G.inc ? `Altre richieste · puoi tenere fino a ${CFG.maxClients} incarichi insieme` : 'Richieste di oggi'}</div><div class="clients">${board || '<p class="note">Nessuna richiesta disponibile.</p>'}</div></div>
-    <div class="stack"><div class="eyebrow">I tuoi clienti</div><div class="roster">${roster}</div></div>
+    <div class="stack"><div class="eyebrow">I tuoi clienti · accontentati ${nSat} su ${CLIENTS.length}</div><div class="roster">${roster}</div></div>
   </div>`;
 }
 
