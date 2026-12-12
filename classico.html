@@ -2422,8 +2422,8 @@ const CFG = {
         step:[350, 2300, 7000, 21000, 75000], maxDel:2.5,   // 2/12: sali in euro consegnati: ogni livello costa step € di incarichi; una consegna vale al massimo maxDel livelli (così servono almeno 8 consegne per fascia)
         boost:2, dropAbandon:2, dropFake:1, coldDays:14, debtDays:3, restartMoney:100 },
   reqMinF: 0.8,                      // il cliente accetta pezzi con stima ≥ 80% del pezzo a cui punta
-  budgetFactor: [1.18, 1.42],         // budget = valore del pezzo a cui punta × fattore
-  naiveP: 0.12, naiveBudget: [1.75, 2.3], naiveSlack: 0.2, naiveCatchP: 0.55, expertCatchP: 0.85, pitchSecs: 6, nearFix: 0.85, farFix: 0.6, naiveCatchCut: 0.5, naiveColdDays: 3, fakeFineMin: 20, fakeFinePct: 0.08, fakeFameLoss: 2, fakeSellCatch: [0.4, 0.6, 0.75], myMinMarkup: 0.10, myMinCap: 2, // fino al 20% sotto soglia: 1 volta su 3 circa se ne accorge e si riprende metà avanzo, niente punti livello // circa 1 richiesta su 8: cliente che non se ne intende, budget largo
+  budgetFactor: [1.12, 1.33],   // 12/12: un filo più stretti (prima 1,18–1,42)         // budget = valore del pezzo a cui punta × fattore
+  naiveP: 0.12, naiveBudget: [1.6, 2.1], naiveSlack: 0.2, naiveCatchP: 0.55, expertCatchP: 0.85, pitchSecs: 6, nearFix: 0.85, farFix: 0.6, naiveCatchCut: 0.5, naiveColdDays: 3, fakeFineMin: 20, fakeFinePct: 0.08, fakeFameLoss: 2, fakeSellCatch: [0.4, 0.6, 0.75], myMinMarkup: 0.10, myMinCap: 2, // fino al 20% sotto soglia: 1 volta su 3 circa se ne accorge e si riprende metà avanzo, niente punti livello // circa 1 richiesta su 8: cliente che non se ne intende, budget largo
   patienceDays: 8,                    // pazienza del cliente: verde → rosso; scaduta, si riprende l'incarico (provv.)
   fakeP: 0.1, fakeValue: 0.15,        // probabilità di falso per lotto (le sale possono cambiarla) e valore di un falso (provv.)
   appraisalRate: 0.05, appraisalMin: 60,  // perito: 5% della stima, minimo 60 € (provv.)
