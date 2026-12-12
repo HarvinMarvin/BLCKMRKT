@@ -1670,6 +1670,7 @@ html[data-theme="hud"] .track .mk{width:3px;z-index:2;box-shadow:0 0 0 1px #0209
 .boxrow .bn{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .boxrow .bp{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}.boxrow .bp small{font-size:10px;color:var(--muted)}.boxrow .bp b{font-family:var(--f-num);font-size:15px}
 .boxrow .bchk{color:var(--gold);font-weight:800}
+.boxrow .bchk:not(:empty){width:auto!important;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .boxsum{display:flex;justify-content:space-between;margin-top:12px;font-size:15px}
 .boxprice{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 2px}
 .boxprice b{font-family:var(--f-num);font-size:44px;line-height:1}
@@ -4518,7 +4519,7 @@ const A = {
     const cost = appraisalCost(lot.itemId); if (!canPayInfo(cost)) return toast('Non hai abbastanza per il perito');
     payInfo(cost); lot.appraised = lot.fake ? 'falso' : 'vero';
     note(`Perizia su ${nm(lot.itemId)}: ${lot.appraised === 'falso' ? 'FALSO' : 'autentico'} (−${eur(cost)})`);
-    render(); flashMoney(); hush('', lot.appraised === 'falso' ? 'Il perito: <b class="tdown">✗ è un falso</b>' : 'Il perito: <b class="tup">✓ è autentico</b>');
+    render(); flashMoney(); hush('', lot.appraised === 'falso' ? 'Il perito: <b class="tdown">è un falso</b>' : 'Il perito: <b class="tup">è autentico</b>');
   },
   appraiseItem(u) {
     const e = G.bunker.find(x => x.uid === u); if (!e || e.appraised) return;
@@ -5653,8 +5654,8 @@ const HELP = [
     ['Colpire e parare', 'Colpisci toccando o con lo swipe su di lui; pari toccando quello che ti arriva addosso al momento giusto, senza segnali. Se lo tempesti resti senza fiato e fai poco male.'],
     ['La pistola', 'Luce rossa in alto: quando diventa verde, swipe in su dal basso per estrarre, poi tocca il punto verde su di lui. Se estrai prima, sbagli lo swipe o tocchi fuori, spara lui. Il punto può essere sulla testa.'],
     ['Vincere o perdere', 'Vinci: soldi e un livello. Perdi a pugni: un po’ di soldi e un livello. Col coltello: più soldi, tre livelli e un cliente. Con la pistola: ferito grave, cinque livelli, i clienti se ne vanno.'],
-    ['Retata', 'Da metà gioco, a livelli fissi. Lo sbirro amico ti chiama: una sola offerta, la cifra giusta la capisci da come parla. Se basta sei salvo, se è poco se la tiene e parte il sequestro.'],
-    ['Fuga', 'Se non paghi scappi in macchina, di notte sotto la pioggia: resisti finché la volante perde le tue tracce. Ti prendono se ti buttano fuori strada, ti incastrano o ti fermano.'],
+    ['Retata', 'Da metà gioco, a livelli fissi. Lo sbirro amico ti chiama e chiede una cifra secca, in proporzione a quello che hai (soldi più bunker): paghi e sei salvo, oppure scappi. Ogni volta che paghi, la volta dopo chiede di più; se scappi e ce la fai, torna a chiedere meno. A volte è incorruttibile: puoi solo scappare.'],
+    ['Fuga', 'Se non paghi scappi in macchina, di notte sotto la pioggia: resisti finché la volante perde le tue tracce. Se ce la fai non perdi niente e sali di un livello. Ti prendono se ti buttano fuori strada, ti incastrano o ti fermano.'],
     ['Sequestro', 'Tutto il bunker o metà dei soldi. A volte scegli tu, senza sapere quanto vale il bunker.']]]
 ];
 function helpHTML() {
@@ -5754,7 +5755,7 @@ function vClienti() {
   const board = G.board.map(o => { const c = clientOf(o.clientId);
     return `<article class="card client${o.boss ? ' boss' : ''}">
       <div class="ic-box">${o.boss ? '<b class="bossq">?</b>' : ic(tagIcon(o.tag))}</div>
-      <div>${bossTag(o)}<div class="who">${esc(c.name)}</div><div class="req">${o.boss ? 'Cosa vuole te lo dice solo se accetti' : esc(tagLabel(o.tag))}</div>${o.naive ? '<div class="naive">Non se ne intende · budget largo</div>' : ''}${!o.boss && G.bunker.some(e => matches(e.itemId, o) && e.appraised !== 'falso') ? '<div class="c-go" style="font-size:14px;margin-top:4px">✓ Ce l’hai già nel bunker: accetta e consegni subito</div>' : ''}</div>
+      <div>${bossTag(o)}<div class="who">${esc(c.name)}</div><div class="req">${o.boss ? 'Cosa vuole te lo dice solo se accetti' : esc(tagLabel(o.tag))}</div>${o.naive ? '<div class="naive">Non se ne intende · budget largo</div>' : ''}${!o.boss && G.bunker.some(e => matches(e.itemId, o) && e.appraised !== 'falso') ? '<div class="c-go" style="font-size:14px;margin-top:4px">Ce l’hai già nel bunker: accetta e consegni subito</div>' : ''}</div>
       <div class="foot"><div class="budget num">${eur(o.budget)}<small>Budget anticipato</small></div>
         <button class="btn btn-gold btn-sm" data-act="accept" data-id="${o.id}" ${full ? 'disabled' : ''}>Accetta</button></div>
     </article>`; }).join('');
@@ -5896,7 +5897,7 @@ function vBunker() {
   if (G.btab === 'magazzino') {
     body = `<div class="card under" style="padding:14px 16px"><div><b>La tua asta</b><div class="note">${G.bunker.length >= CFG.myAuctionMin ? `Scegli da ${CFG.myAuctionPick[0]} a ${CFG.myAuctionPick[1]} pezzi e vendili uno dopo l’altro.` : `Ti servono almeno ${CFG.myAuctionMin} pezzi: ne hai ${G.bunker.length}.`}</div></div><button class="btn btn-go btn-sm" data-act="myOpen" ${G.bunker.length >= CFG.myAuctionMin ? '' : 'disabled'}>Organizza un’asta</button></div><div class="card under" style="padding:14px 16px"><div><b>Box chiusa</b><div class="note${boxBanLeft() ? ' warn' : ''}">${boxBanLeft() ? `Hai rifilato una fregatura: per altri ${boxBanLeft()} giorni nessuno ti compra una box.` : 'Più pezzi insieme a un prezzo tuo: utile per liberarti degli invenduti.'}</div></div><button class="btn btn-ghost btn-sm" data-act="boxOpen" ${G.bunker.filter(boxOk).length >= 2 && !boxBanLeft() ? '' : 'disabled'}>Fai una box</button></div>${fameCard()}` + (G.bunker.length ? `<div class="shelves">${G.bunker.map(e => { const it = BY_ID[e.itemId], forIncs = G.incs.filter(i => okFor(e, i)), forInc = forIncs.length > 0, sale = e.listed || G.auto;
       return `<button class="slot${e.mine ? ' card-mine' : ''}" data-act="item" data-u="${e.uid}">${e.mine ? '<span class="flag mine">★ Tuo</span>' : ''}${forInc ? '<span class="flag inc">Incarico</span>' : ''}${wantsFor(e.itemId).length ? '<span class="flag sale">Richiesto</span>' : sale ? '<span class="flag sale">In vendita</span>' : ''}
-        ${cardArt(e.itemId, 'c' + e.uid)}<div class="nm">${esc(it.name)}${it.set ? ` <b>×${it.set.length}</b>` : ''}</div><div class="vl num ${e.appraised === 'falso' ? 'c-risk' : gainCls(marketVal(e), e.cost)}">${eur(marketVal(e))}</div><div class="pd">pagato <b class="c-mine">${eur(e.cost)}</b></div>${e.appraised === 'vero' ? '<span class="perok">✓ Autentico</span>' : ''}${e.appraised ? '' : `<span class="perbtn" data-act="appraiseItem" data-u="${e.uid}" role="button">Perito · ${eur(appraisalCost(e.itemId))}</span>`}${e.appraised === 'falso' ? '<span class="flag fakef">Falso</span>' : ''}</button>`; }).join('')}</div>`
+        ${cardArt(e.itemId, 'c' + e.uid)}<div class="nm">${esc(it.name)}${it.set ? ` <b>×${it.set.length}</b>` : ''}</div><div class="vl num ${e.appraised === 'falso' ? 'c-risk' : gainCls(marketVal(e), e.cost)}">${eur(marketVal(e))}</div><div class="pd">pagato <b class="c-mine">${eur(e.cost)}</b></div>${e.appraised === 'vero' ? '<span class="perok">Autentico</span>' : ''}${e.appraised ? '' : `<span class="perbtn" data-act="appraiseItem" data-u="${e.uid}" role="button">Perito · ${eur(appraisalCost(e.itemId))}</span>`}${e.appraised === 'falso' ? '<span class="flag fakef">Falso</span>' : ''}</button>`; }).join('')}</div>`
       : `<div class="card empty">${ic('bunker')}<p style="margin-top:10px">Il bunker è vuoto. Quello che compri alle aste finisce qui.</p></div>`);
   } else if (G.btab === 'richieste') {
     const list = (G.wants || []).slice().sort((a, b) => a.exp - b.exp).map(w => {
@@ -5971,7 +5972,7 @@ function boxSheet() {
   return `<div class="eyebrow">Box chiusa</div>${res}<h2>Metti più pezzi in una box</h2>
     <p class="desc">Scegli i pezzi, poi decidi il prezzo. Di base è quello che hai pagato più il 10% (la stima più il 10% per i pezzi avuti gratis). Chi la compra non sa cosa c’è dentro: guarda solo il prezzo. Più è bassa più è facile, ma nessun prezzo è sicuro. Per sapere se l’hanno presa passa un giorno.</p>${boxRepNow() < 0 ? '<p class="note warn">La voce gira male: per qualche giorno le tue box si vendono peggio.</p>' : boxRepNow() > 0 ? '<p class="note">La voce gira bene: per qualche giorno le tue box si vendono meglio.</p>' : ''}
     <ul class="items boxlist">${list.map(e => { const it = BY_ID[e.itemId], on = B.sel.includes(e.uid);
-      return `<li><button class="boxrow${on ? ' on' : ''}" data-act="boxToggle" data-u="${e.uid}" aria-pressed="${on}"><span class="ic-w">${ic(it.icon)}</span><span class="bn">${esc(it.name)}${e.appraised === 'falso' ? ' <i class="c-risk">falso</i>' : ''}</span><span class="bp"><small>Pagato</small><b class="c-mine">${e.cost > 0 ? eur(e.cost) : 'gratis'}</b></span><span class="bp"><small>Stima</small><b class="${gainCls(myStima(e), e.cost)}">${eur(myStima(e))}</b></span><span class="bchk">${on ? '✓' : ''}</span></button></li>`; }).join('') || '<li class="note">Nessun pezzo libero nel bunker.</li>'}</ul>
+      return `<li><button class="boxrow${on ? ' on' : ''}" data-act="boxToggle" data-u="${e.uid}" aria-pressed="${on}"><span class="ic-w">${ic(it.icon)}</span><span class="bn">${esc(it.name)}${e.appraised === 'falso' ? ' <i class="c-risk">falso</i>' : ''}</span><span class="bp"><small>Pagato</small><b class="c-mine">${e.cost > 0 ? eur(e.cost) : 'gratis'}</b></span><span class="bp"><small>Stima</small><b class="${gainCls(myStima(e), e.cost)}">${eur(myStima(e))}</b></span><span class="bchk">${on ? 'scelto' : ''}</span></button></li>`; }).join('') || '<li class="note">Nessun pezzo libero nel bunker.</li>'}</ul>
     ${sel.length ? `<div class="boxsum"><span>Pagato in tutto <b class="c-mine num">${eur(paid)}</b></span><span>Vale <b class="c-est num">${eur(boxVal())}</b></span></div>
     <div class="boxprice"><button class="btn btn-ghost" data-act="boxAdj" data-d="-1" aria-label="Abbassa">−</button><b class="num ${cls}">${eur(B.price)}</b><button class="btn btn-ghost" data-act="boxAdj" data-d="1" aria-label="Alza">+</button></div>
     <p class="boxverdict ${cls}">${verdict}</p>
@@ -6076,7 +6077,7 @@ function marketStrip() {
 function sessColor(lot) { const s = sess(); const tot = s ? s.lots.length : 1; const f = tot > 1 ? (lot.n - 1) / (tot - 1) : 1; return `hsl(${Math.round(125 * (1 - f))} 72% 52%)`; }
 function plate(itemId, u, n, extra = '', dot = null, appraised = null, open) {
   const it = BY_ID[itemId];
-  if (appraised) extra += `<span class="perizia ${appraised}">${appraised === 'falso' ? '✗ Falso' : '✓ Autentico'}</span>`;
+  if (appraised) extra += `<span class="perizia ${appraised}">${appraised === 'falso' ? 'Falso' : 'Autentico'}</span>`;
   return `<figure class="plate">${art(it, u, open)}${n ? `<span class="stamp">${dot ? `<i class="sdot" style="background:${dot};box-shadow:0 0 10px ${dot}" title="Avanzamento della sala"></i>` : ''}LOTTO ${n}</span>` : ''}${it.set ? `<span class="setb">×${it.set.length}</span>` : ''}${extra}</figure>`;
 }
 function paySwitch(fit) {
@@ -6323,7 +6324,7 @@ function openSheet(kind, arg) {
     const e = G.bunker.find(x => x.uid === arg); if (!e) return closeSheet();
     const it = BY_ID[e.itemId], forIncs = G.incs.filter(i => okFor(e, i)), forInc = forIncs.length > 0, sale = e.listed || G.auto, hub = G.state === 'HUB';
     html = `<div class="mini"><div class="pl">${art(it, 'sh' + e.uid)}</div><div><div class="eyebrow">${CATS[it.cat]}${it.set ? ` · ${it.set.length} pezzi` : ''}</div><h2 style="font-size:22px">${esc(it.name)}</h2></div></div>
-      ${e.appraised ? `<div class="verdict ${e.appraised === 'vero' ? 'ok' : 'ko'}"><b>${e.appraised === 'vero' ? '✓ Autentico' : '✗ Falso'}</b><span>${e.appraised === 'vero' ? 'Il perito conferma: col certificato vale il 10% in più e l’Amatore lo cerca più spesso.' : (it.box ? 'Dentro ci sono pezzi falsi: separa il contenitore e vedrai quali.' : 'Nessun cliente lo accetta e chi lo compra paga pochissimo.')}</span></div>` : ''}
+      ${e.appraised ? `<div class="verdict ${e.appraised === 'vero' ? 'ok' : 'ko'}"><b>${e.appraised === 'vero' ? 'Autentico' : 'Falso'}</b><span>${e.appraised === 'vero' ? 'Il perito conferma: col certificato vale il 10% in più e l’Amatore lo cerca più spesso.' : (it.box ? 'Dentro ci sono pezzi falsi: separa il contenitore e vedrai quali.' : 'Nessun cliente lo accetta e chi lo compra paga pochissimo.')}</span></div>` : ''}
       ${it.set ? `<p class="note">Dentro: ${it.set.map(id => esc(BY_ID[id].name)).join(' · ')}.${e.fake && it.box && !e.appraised ? '' : ''}</p>` : ''}<dl class="ask"><div><dt>${e.appraised === 'falso' ? 'Vale (falso)' : 'Valore di mercato'}</dt><dd class="${e.appraised === 'falso' ? 'c-risk' : 'c-go'}">${eur(marketVal(e))}</dd></div><div><dt>Pagato</dt><dd>${eur(e.cost)}</dd></div><div><dt>Comprato</dt><dd style="font-size:18px">${e.mine ? 'coi tuoi' : 'col budget'}</dd></div></dl>
       <div class="btncol">
         ${forIncs.map(i => `<button class="btn btn-gold" data-act="askDeliver" data-u="${e.uid}" data-id="${i.id}">Consegna a ${esc(incName(i))}</button>`).join('')}
@@ -7316,35 +7317,19 @@ function fuga(onEnd) {
 
 
   /* ---------- lo sbirro amico: una sola offerta, la cifra la capisci da come parla ---------- */
-  function sbirro(host, money, pezzi, onEnd) {
-    const MOOD = [ { r:[.05, .11], t:['Il nuovo è giovane, si accontenta. Basta un pensierino.', 'È una cosa da poco: un verbale che si perde. Non serve tanto.', 'Per uno come te è un favore piccolo.'] },
-      { r:[.11, .2], t:['Il nuovo è testardo, ma ha un mutuo da pagare.', 'Devo convincere due persone, non una.', 'Si può fare, ma non è gratis.'] },
-      { r:[.2, .32], t:['Questa volta c\'è di mezzo il magistrato. Costa.', 'Hanno le foto del tuo bunker. Per farle sparire serve tanto.', 'Il capo vuole la sua parte, ed è avido.'] } ];
-    const m = MOOD[Math.min(2, Math.floor(rnd() * 3 * (.7 + band * .1)))], need = Math.max(50, Math.round(money * lerp(m.r[0], m.r[1], rnd()) / 50) * 50);
-    let off = Math.min(money, Math.round(money * .1 / 50) * 50), done = null, res = null; const line = m.t[Math.floor(rnd() * 3)];
-    function view() {
-      host.innerHTML = `<div class="card"><b>Retata grande in arrivo.</b><p class="note">Lo sbirro amico ti chiama. Ha una cifra in testa che non ti dice: capiscila da come parla. Hai <b>una sola offerta</b>. Se basta sei salvo. Se è troppo poco si tiene i soldi e la retata parte lo stesso: ti sequestrano tutto il bunker o metà dei soldi.<br>Se non vuoi pagare puoi <b>scappare</b> in macchina.</p>
+  // 12/12: una richiesta secca, in proporzione a quello che hai (soldi + bunker); si ricorda se paghi sempre; a volte è incorruttibile
+  function sbirro(host, money, worth, pezzi, onEnd) {
+    const C = G.cop = G.cop || { k:1, n:0 }, inc = C.n >= 1 && rnd() < .2;
+    const need = Math.max(50, Math.round(worth * U([.2, .35]) * C.k / 50) * 50), can = money >= need;
+    const L = inc ? ['Stavolta non posso fare niente: il nuovo capo non si compra.', 'È arrivato uno da Roma, incorruttibile. Scappa finché sei in tempo.']
+      : C.k > 1.2 ? ['Ormai lo sanno che paghi. Il prezzo è salito.', 'Ogni volta vogliono di più: sanno che hai le tasche piene.'] : ['Ho fatto i conti su quello che hai. Questa è la cifra.', 'Il capo vuole la sua parte, e sa quanto vali.'];
+    host.innerHTML = `<div class="card"><b>Retata grande in arrivo.</b><p class="note">Lo sbirro amico ti chiama.</p>
         <div class="kv"><div><span>Soldi tuoi</span><b class="c-mine">${eur(money)}</b></div><div><span>Nel bunker</span><b>${pezzi} ${pezzi === 1 ? 'pezzo' : 'pezzi'}</b></div></div></div>
-        <div class="card chat"><p class="her">${line}</p>${done || ''}</div>
-        ${done ? `<div class="row"><button class="btn btn-gold" id="evnx">Continua</button></div>` : `
-        <div class="card"><div class="lab">La tua offerta</div><div class="big c-gold" id="ofv" style="margin:6px 0">${eur(off)}</div>
-          <input type="range" id="ofr" min="0" max="${Math.max(50, money)}" step="50" value="${off}" style="width:100%;height:36px;accent-color:#f2c14e"${money <= 0 ? ' disabled' : ''}>
-          <div class="row" style="margin-top:6px">${[5, 10, 20, 30].map(p => `<button class="btn btn-ghost" data-p="${p}" style="min-width:0;padding:10px 4px;font-size:14px">${p}%</button>`).join('')}</div></div>
-        <div class="row"><button class="btn btn-gold" id="pay"${money <= 0 ? ' disabled' : ''}>Offri</button><button class="btn btn-ghost" id="quit">Non pago: scappo</button></div>`}`;
-      if (done) { $('#evnx').onclick = () => onEnd(res); return; }
-      const set = v => { off = clamp(Math.round(v / 50) * 50, 0, money); $('#ofv').textContent = eur(off); $('#ofr').value = off; };
-      $('#ofr').oninput = e => set(+e.target.value);
-      host.querySelectorAll('[data-p]').forEach(b => b.onclick = () => set(money * b.dataset.p / 100));
-      $('#pay').onclick = () => {
-        if (off <= 0) return;
-        const tell = `gli bastavano circa ${eur(Math.round(need / 100) * 100)}.`;
-        if (off >= need) { res = { k:'saved', paid:off }; done = `<p class="me">Ecco ${eur(off)}.</p><p class="her">Fatto. Il foglio si è perso.</p><p class="me"><b class="c-go">Salvo.</b> ${off - need > money * .03 ? `Hai pagato più del necessario: ${tell}` : 'Hai pagato il giusto.'}</p>`; }
-        else { res = { k:'seize', paid:off }; done = `<p class="me">Ecco ${eur(off)}.</p><p class="her">Con questi non convinco nessuno. Me li tengo per il disturbo. Arrivano.</p><p class="me"><b class="c-risk">Troppo poco:</b> ${tell} Ora scatta il sequestro.</p>`; }
-        view();
-      };
-      $('#quit').onclick = () => onEnd({ k:'run' });
-    }
-    view();
+      <div class="card chat"><p class="her">${L[Math.floor(rnd() * L.length)]}</p>${inc ? '' : `<p class="her">Mi servono <b class="c-gold">${eur(need)}</b>. Prendere o lasciare.</p>`}</div>
+      <div class="card"><p class="note" style="margin:0">${inc ? 'Non si fa comprare: puoi solo scappare.' : can ? 'Paghi e sei salvo. Se scappi e ce la fai non perdi niente e in strada ti rispettano di più; se ti prendono, sequestro: tutto il bunker o metà dei soldi.' : 'Non hai abbastanza soldi: puoi solo scappare.'}</p></div>
+      <div class="row">${inc ? '' : `<button class="btn btn-gold" id="pay"${can ? '' : ' disabled'}>Paga ${eur(need)}</button>`}<button class="btn ${inc || !can ? 'btn-gold' : 'btn-ghost'}" id="quit">Scappa</button></div>`;
+    const p = $('#pay'); if (p) p.onclick = () => { C.n++; C.k = Math.min(1.8, C.k * 1.25); onEnd({ k:'saved', paid:need }); };
+    $('#quit').onclick = () => { C.n++; onEnd({ k:'run' }); };
   }
 
   /* ---------- quando: livelli fissi ---------- */
@@ -7420,12 +7405,13 @@ function fuga(onEnd) {
   /* ---------- retata ---------- */
   function retata() {
     openLayer('Retata');
-    sbirro(HOST, Math.max(0, Math.floor(G.personal)), G.bunker.length, r => {
+    const worth = Math.max(0, Math.floor(G.personal)) + G.bunker.reduce((t, e) => t + (e.appraised === 'falso' ? 0 : marketVal(e)), 0);
+    sbirro(HOST, Math.max(0, Math.floor(G.personal)), worth, G.bunker.length, r => {
       if (r.k === 'saved') { G.personal -= r.paid; note(`Retata evitata pagando lo sbirro: −${eur(r.paid)}`); return card(`<div class="big c-go" style="margin:6px 0">Salvo</div><p>Hai pagato <b class="c-risk">${eur(r.paid)}</b> allo sbirro. La retata passa davanti al tuo bunker e tira dritto.</p>`); }
       if (r.k === 'seize') { G.personal -= r.paid; note(`Sbirro pagato troppo poco: −${eur(r.paid)}`); return seize('Lo sbirro si è tenuto i soldi e la retata è partita lo stesso.'); }
       // scappi: la fuga in macchina
       HOST.innerHTML = ''; fuga((ok, why) => {
-        if (ok) { note('Retata: seminata la volante'); return card(`<div class="big c-go" style="margin:6px 0">Seminati</div><p>La volante ha perso le tue tracce. Quando arrivano al bunker non trovano nessuno a cui chiedere niente: per questa volta ti è andata bene.</p>`); }
+        if (ok) { const C = G.cop || (G.cop = { k:1, n:0 }); C.k = Math.max(1, C.k * .75); const up = lvGain(1, 0, true); note('Retata: seminata la volante'); return card(`<div class="big c-go" style="margin:6px 0">Seminati</div><p>La volante ha perso le tue tracce: non perdi niente e in strada ti rispettano di più${up ? `, <b class="c-go">sali di ${up} livello</b>` : ''}. La prossima volta lo sbirro chiederà meno.</p>`); }
         seize(`Ti hanno preso. ${why || ''}`);
       });
     });
