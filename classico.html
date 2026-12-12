@@ -5259,8 +5259,8 @@ function trInt(itemId, inc, ch) {
   if (it.cat === 'animali') return TR_CURIOSI.includes(ch) ? .45 : 0;
   return .15;
 }
-const trCands = inc => G.bunker.filter(e => e.appraised !== 'falso' && !BY_ID[e.itemId].set && !G.incs.some(i => i !== inc && !e.mine && e.incId === i.id));
-const trCan = inc => inc && !inc.boss && !(inc.trBan > G.day) && trCands(inc).length > 0;
+const trCands = inc => G.bunker.filter(e => (e.appraised !== 'falso' || inc.boss) && !BY_ID[e.itemId].set && !G.incs.some(i => i !== inc && !e.mine && e.incId === i.id));
+const trCan = inc => inc && !(inc.trBan > G.day) && trCands(inc).length > 0;
 const trReq = inc => { const b = tagBase(inc.tag); return b.startsWith('id:') ? BY_ID[b.slice(3)].name : tagName(inc.tag).charAt(0).toLowerCase() + tagName(inc.tag).slice(1); };
 function trPatienceDown(inc) { const pd = patDays(inc), drop = Math.max(1, Math.round(pd * 0.25)); inc.startDay = Math.max(inc.startDay - drop, G.day - Math.floor(pd * 0.9)); }
 // pezzo vero del catalogo che il cliente ti dà in cambio (va nel bunker)
@@ -5275,7 +5275,7 @@ function trApply() {
   const T = G.ui.tr, S = T && T.S, inc = S && incOf(T.incId), es = S ? (T.us || [T.u]).map(u => G.bunker.find(x => x.uid === u)).filter(Boolean) : [], e = es[0]; if (!S || T.applied || !inc) return;
   if (S.phase === 'done') {
     T.applied = true;
-    if (S.how === 'rotta') { trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; } else inc.trBan = G.day + 1;
+    if (S.how === 'rotta') { trPatienceDown(inc); if (inc.boss) trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; } else { inc.trBan = G.day + 1; if (inc.boss) { trPatienceDown(inc); T.hurt = true; } }   // il boss si offende
     if (S.cost) G.personal -= S.cost;
     save(); return;
   }
@@ -5283,7 +5283,10 @@ function trApply() {
   T.applied = true;
   const c = clientOf(inc.clientId);
   const fk = es.find(x => x.fake);
-  if (fk) {   // un pezzo era falso: se ne accorge (salta tutto il pacchetto)
+  if (fk && inc.boss) {   // 12/12: col boss un falso è tutto o niente: se se ne accorge è un disastro, se no sei una leggenda
+    if (rnd() < .5) { fk.appraised = 'falso'; G.act = inc.id; T.fake = true; if (S.cost) G.personal -= S.cost; save(); closeSheet(); bossFail('falso', fk.itemId); return; }
+    T.legend = true;
+  } else if (fk) {   // un pezzo era falso: se ne accorge (salta tutto il pacchetto)
     fk.appraised = 'falso'; const d = lvDrop(CFG.lv.dropFake); trPatienceDown(inc); inc.trBan = G.day + 2; T.hurt = true; T.fake = true; if (S.cost) G.personal -= S.cost;
     S.log.push({ who:'lei', t: S.reg === 'tu' ? 'L’ho fatto vedere a uno che se ne intende: è un falso. Complimenti.' : 'L’ho fatto esaminare: è un falso. Vergogna.' });
     note(`${c.name} ha scoperto che ${nm(fk.itemId)} è un falso${d ? `: scendi di ${d} livello` : ''}`); save(); return;
@@ -5294,7 +5297,9 @@ function trApply() {
   const back = inc.cash - cash;
   es.forEach(x => removeEntry(x.uid)); G.personal += cash - S.cost; G.stats.delivered++; cliSat(inc.clientId);
   if (swapIt) G.bunker.push({ uid:uid('b'), itemId:swapIt.id, cost:r10(S.swap), mine:true, incId:null, day:G.day, listed:false, fake:false, appraised:null });
-  const pts = G.debt > 0 ? 0 : Math.max(.1, lvPoints(inc.budget) / 2), gain = pts ? lvGain(pts, cash) : 0;
+  const legGift = T.legend ? r10(inc.budget * CFG.boss.gift[inc.boss] * 2) : 0; G.personal += legGift;
+  const pts = G.debt > 0 ? 0 : Math.max(.1, lvPoints(inc.budget) / 2) + (T.legend ? 1 : 0), gain = pts ? lvGain(pts, cash) : 0;
+  if (T.legend) setTimeout(() => notify('Gliel’hai fatta', `Hai rifilato un falso ${inc.boss === 'padrino' ? 'al Padrino' : 'a un Pezzo grosso'} e non se n’è accorto. In strada ormai sei una leggenda: <b class="c-go">+${eur(legGift)}</b> e un livello in più.`), 500);
   G.incs = G.incs.filter(i => i !== inc); G.act = G.incs[0] ? G.incs[0].id : null;
   note(`Trattativa chiusa con ${c.name}: ${es.map(x => nm(x.itemId)).join(', ')} per ${eur(cash)}${swapIt ? ` più ${nm(swapIt.id)}` : ''}${back > 0 ? ` (gli restituisci ${eur(back)})` : ''}`);
   Object.assign(T, { cash, back, gain, swapIt: swapIt && swapIt.id, paid: S.paid });
@@ -5304,7 +5309,6 @@ function trApply() {
 Object.assign(A, {
   trOpen(id) {
     if (id && incOf(id)) G.act = id; const inc = G.inc; if (!inc || G.state !== 'HUB') return;
-    if (inc.boss) return toast('Con lui non si tratta: vuole quello che ha chiesto');
     if (inc.trBan > G.day) return toast('Per oggi non vuole sentirne parlare: riprova domani');
     if (!trCands(inc).length) return toast('Nel bunker non hai niente da proporre');
     G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, sel:[], S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
@@ -5339,7 +5343,7 @@ Object.assign(A, {
   },
   // 4/12: un pezzo simile appena comprato in asta si propone subito, senza aspettare di tornare al covo (intanto il cliente potrebbe andarsene)
   trNow(u, id) {
-    const inc = incOf(id); if (!inc || inc.boss) return;
+    const inc = incOf(id); if (!inc) return;
     if (inc.trBan > G.day) return toast('Per oggi non vuole sentirne parlare: riprova domani');
     if (!trCands(inc).some(e => e.uid === u)) return toast('Questo pezzo non puoi proporglielo');
     G.act = inc.id; G.ui.tr = { incId:inc.id, ch:trChar(inc), phase:'pick', u:null, S:null, cname:clientOf(inc.clientId).name, creq:tagName(inc.tag) };
@@ -5381,7 +5385,7 @@ function trSheet() {
     const list = trCands(inc), sel = (T.sel || []).filter(u => list.some(x => x.uid === u)); T.sel = sel;
     const tot = sel.reduce((t, u) => { const x = list.find(y => y.uid === u); return t + (x ? trVal(x) : 0); }, 0);
     return `${head}<p class="note" style="margin:6px 0">Ti ha chiesto <b>${esc(tagName(inc.tag))}</b>. Non ce l’hai: cosa gli proponi al suo posto? Puoi metterne insieme fino a 3.</p>
-      <ul class="items trpick">${list.map(x => { const it = BY_ID[x.itemId], on = sel.includes(x.uid); return `<li><button class="trp${on ? ' on' : ''}" data-act="trSel" data-u="${x.uid}" aria-pressed="${on}"><span class="ic-w">${ic(it.icon)}</span><span>${esc(it.name)}<br><small class="muted">vale <span class="c-go">${eur(trVal(x))}</span>${x.cost ? ` · pagato <span class="c-mine">${eur(x.cost)}</span>` : ''}${on ? ' · <b class="c-gold">scelto</b>' : ''}</small></span></button></li>`; }).join('')}</ul>
+      <ul class="items trpick">${list.map(x => { const it = BY_ID[x.itemId], on = sel.includes(x.uid); return `<li><button class="trp${on ? ' on' : ''}" data-act="trSel" data-u="${x.uid}" aria-pressed="${on}"><span class="ic-w">${ic(it.icon)}</span><span>${esc(it.name)}${x.appraised === 'falso' ? ' <b class="c-risk">· falso</b>' : ''}<br><small class="muted">vale <span class="c-go">${eur(trVal(x))}</span>${x.cost ? ` · pagato <span class="c-mine">${eur(x.cost)}</span>` : ''}${on ? ' · <b class="c-gold">scelto</b>' : ''}</small></span></button></li>`; }).join('')}</ul>
       <div class="row"><button class="btn btn-go" data-act="trGo" ${sel.length ? '' : 'disabled'}>${sel.length > 1 ? `Proponi questi ${sel.length} · valgono ${eur(tot)}` : sel.length ? `Proponi · vale ${eur(tot)}` : 'Scegli cosa proporre'}</button>
       <button class="btn btn-ghost" data-act="trEnd">Lascia stare</button></div>`;
   }
@@ -5619,6 +5623,7 @@ const HELP = [
     ['Chi compra nella tua asta', 'Nell’asta firmata arrivano più compratori per i bei pezzi della tua fascia e per quelli preziosi, ancora di più per i pezzi rari (che pagano anche sopra la stima), per chi «Crescerà» e per la tua fama. Un bel pezzo pagato vicino alla stima si vende circa 2 volte su 3, di solito intorno alla stima; un raro più spesso e sopra la stima. In svendita i compratori sono pochi e tirati.'],
     ['Vendere un falso', 'A un compratore del bunker puoi rifilarlo come vero: il gioco ti avvisa che è un falso e parte Persuadilo. Più vale il pezzo, più è difficile. Se lo manchi e se ne accorge: vendita saltata, piccola multa e un po’ di fama in meno.'],
     ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
+    ['Proporre al boss', 'Anche al Padrino e al Pezzo grosso puoi proporre un altro pezzo, ma se la trattativa non va in porto si offendono e perdono pazienza. Puoi anche provare a rifilargli un falso: metà delle volte se ne accorge ed è come averlo deluso, l’altra metà diventi una leggenda (regalo doppio e un livello in più).'],
     ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
     ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, paga gli informatori: costano poco rispetto a quello che rischi.'],
@@ -6119,7 +6124,7 @@ function vLot() {
   const split = payer() === 'mio' && G.inc, nb = G.incs.length > 1 ? ' ' + incNum(G.inc) : '';
   const ticks = split ? [[G.personal, ' mine', 'tuoi'], [w, '', '+ budget' + nb]] : [[w, mine, payer() === 'budget' ? 'budget' : 'tuoi']];
   const tk = ticks.filter(t => inR(t[0])).map(t => ({ p:pct(t[0]), c:t[1], l:t[2] })), cashP = tk.length ? tk[tk.length - 1].p : null;
-  const fitAll = incsFor(it.id), simFor = fitAll.length ? null : G.incs.find(i => !i.boss && trSim(it.id, i) >= .8);   // 2/12: non è quello che chiede, ma ci va vicino
+  const fitAll = incsFor(it.id), simFor = fitAll.length ? null : G.incs.find(i => trSim(it.id, i) >= .8);   // 2/12: non è quello che chiede, ma ci va vicino
   const cheapFor = fitAll.length ? null : G.incs.find(i => tooCheap(it.id, i)), risky = fitAll.length > 0 && fitAll.every(i => sneaky(it.id, i));
   // richieste dei compratori nel bunker che questo pezzo soddisfa (oltre agli incarichi dei clienti)
   const wantsHere = it.set ? [] : (G.wants || []).filter(w => wantFits(w, it.id)).sort((a, b) => b.f - a.f);
@@ -6201,9 +6206,9 @@ function vResult() {
   const R = G.result, it = BY_ID[R.lot.itemId], left = lotsLeft(), won = R.kind === 'won';
   // se il pezzo è stato rifiutato perché falso (o non c'è più), niente tasto Consegna a vuoto
   const ent = won && G.bunker.find(x => x.uid === R.entry), fitInc = ent && ent.appraised !== 'falso' ? G.incs.find(i => matches(it.id, i)) : null, fit = !!fitInc;
-  const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && trSim(it.id, i) >= .8 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
+  const simInc = ent && !fit && ent.appraised !== 'falso' ? G.incs.find(i => !(i.trBan > G.day) && trSim(it.id, i) >= .8 && trCands(i).some(e => e.uid === ent.uid)) : null;   // 4/12: simile a quello che chiede: si propone subito
   // 9/12: col pallino rosso puoi giocarti il tutto per tutto con un altro articolo (paga meno e può dire di no)
-  const tryInc = ent && !fit && !simInc && ent.appraised !== 'falso' ? G.incs.find(i => !i.boss && !(i.trBan > G.day) && patOf(i) >= .85 && trInt(it.id, i, trChar(i)) > 0 && trCands(i).some(e => e.uid === ent.uid)) : null;
+  const tryInc = ent && !fit && !simInc && ent.appraised !== 'falso' ? G.incs.find(i => !(i.trBan > G.day) && patOf(i) >= .85 && trInt(it.id, i, trChar(i)) > 0 && trCands(i).some(e => e.uid === ent.uid)) : null;
   return `<section class="lot">${plate(it.id, R.lot.uid, R.lot.n, '', sessColor(R.lot), R.lot.appraised, won)}
     <div class="info">
       <div><span class="stampbig ${won ? 'green' : 'grey'} slam">${won ? (R.via === 'trattativa' ? 'Ricomprato' : 'Aggiudicato') : 'Perso'}</span></div>
@@ -6846,10 +6851,10 @@ function corpo(host, arma, O = {}) {
     const sxk = shake > 0 ? (rnd() - .5) * 22 * shake : 0, syk = shake > 0 ? (rnd() - .5) * 14 * shake : 0, z = 1 + Math.max(0, zoom);
     g.save(); g.translate(W / 2 + sxk, H / 2 + syk); g.scale(z, z); g.translate(-W / 2, -H / 2);
     if (fog > .08) {
-      const k = Math.max(.16, .62 - fog * .5), ow = Math.max(8, Math.round(W * k)), oh = Math.max(8, Math.round(H * k));
+      const k = Math.max(.26, .62 - fog * .45), ow = Math.max(8, Math.round(W * k)), oh = Math.max(8, Math.round(H * k));
       if (off.width !== ow || off.height !== oh) { off.width = ow; off.height = oh; }
       const gg = g; g = og; og.setTransform(k, 0, 0, k, 0, 0); drawBg(); drawRival(); g = gg;
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'low'; g.drawImage(off, 0, 0, W, H);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(off, 0, 0, W, H);
     } else { drawBg(); drawRival(); }
     if (trail.length > 1) { g.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i], al = Math.max(0, 1 - b.t / .28); if (!al) continue; g.strokeStyle = `rgba(255,255,255,${al * .9})`; g.lineWidth = 2 + 10 * al; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } g.lineCap = 'butt'; }
     for (const f of fx) {
