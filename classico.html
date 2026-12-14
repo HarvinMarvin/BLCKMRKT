@@ -4047,8 +4047,9 @@ function skillOrig(item, done) {
     go.style.visibility = 'hidden'; st.innerHTML = '<canvas></canvas>';
     const cv = st.querySelector('canvas'), ctx = cv.getContext('2d'), T = 10000, t0 = performance.now(); let W = 0, H = 0, picked = null, alive = true;
     const fit = () => { const d = Math.min(2, devicePixelRatio || 1); W = st.clientWidth; H = st.clientHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }; fit();
-    const rects = () => { const ar = base.width / base.height, avail = H - 30, ch = Math.min(avail / 2 - 18, ((W - 36) / 2) / ar), cw = ch * ar, y0 = 10 + (avail - 2 * ch - 22) / 2;
-      return cards.map((_, n) => n < 2 ? { x:W / 2 + (n ? 8 : -8 - cw), y:y0, w:cw, h:ch } : { x:(W - cw) / 2, y:y0 + ch + 22, w:cw, h:ch }); };
+    const rects = () => { const ar = base.width / base.height, avail = H - 34, g = 14, hc = Math.min((avail - 2 * g) / 3, (W - 28) / ar), ht = Math.min((avail - g) / 2, ((W - 28 - g) / 2) / ar);   // tutto lo spazio: colonna o due sopra e uno sotto, la più grande
+      if (hc >= ht) { const cw = hc * ar, y0 = 10 + (avail - 3 * hc - 2 * g) / 2; return cards.map((_, n) => ({ x:(W - cw) / 2, y:y0 + n * (hc + g), w:cw, h:hc })); }
+      const cw = ht * ar, y0 = 10 + (avail - 2 * ht - g) / 2; return cards.map((_, n) => n < 2 ? { x:W / 2 + (n ? g / 2 : -g / 2 - cw), y:y0, w:cw, h:ht } : { x:(W - cw) / 2, y:y0 + ht + g, w:cw, h:ht }); };
     const pick = n => { if (picked !== null) return; picked = n; const win = n >= 0 && cards[n].real;
       res.textContent = win ? 'È quello vero' : 'Era un falso'; res.className = 'skres ' + (win ? 'c-go' : 'c-risk');
       go.style.visibility = ''; go.textContent = 'Avanti'; go.className = 'btn skgo ' + (win ? 'win' : 'lose'); go.onclick = () => { alive = false; skillClose(); done(win); }; };
