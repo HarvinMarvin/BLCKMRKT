@@ -523,6 +523,17 @@ html.evon,html.evon body{overflow:hidden}
 .skres{margin:0;min-height:1.4em;font-weight:700;text-align:center}
 .skgo{min-height:56px}
 #skill .skgo:disabled{opacity:1}#skill .skgo.win{background:var(--go)!important;color:#062b16!important}#skill .skgo.lose{background:var(--risk)!important;color:#2a0705!important}
+#bandup{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:rgba(6,6,8,.84);animation:buIn .25s ease-out}
+#bandup .bu{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px}
+#bandup .bu-r{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;border:3px solid var(--gold);opacity:0;animation:buRing 1.1s ease-out .15s}
+#bandup .bu-k{font-size:15px;font-weight:700;color:var(--muted);animation:buUp .45s ease-out both}
+#bandup .bu-n{font-family:var(--f-num),'Barlow Condensed',sans-serif;font-weight:800;font-size:64px;line-height:1;color:var(--gold);text-shadow:0 0 28px rgba(242,182,50,.55);animation:buPop .9s cubic-bezier(.2,1.6,.4,1) both .12s}
+#bandup .bu-l{font-family:var(--f-num),'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;animation:buUp .45s ease-out both .55s}
+@keyframes buPop{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.14);opacity:1}80%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes buUp{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes buIn{from{opacity:0}to{opacity:1}}
+@keyframes buRing{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+#skill.og .skstage{background:#121014}
 </style><title>Black Market</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 
@@ -2431,7 +2442,7 @@ const CFG = {
   repDeliver: 3, repBonusMargin: 0.35, repAbandon: 3,
   /* livello da 1 a 99; ogni 20 una categoria (ranks). Tarato con la simulazione del 5/11/2026 */
   // Padrino e Pezzo grosso (23/11): probabilità per fascia, quanto pagano (× il budget normale), pazienza e punizioni
-  boss: { padrinoP:[0.02, 0.03, 0.05, 0.07, 0.10], grossoP:[0.04, 0.06, 0.08, 0.11, 0.14], pay:{ padrino:3, grosso:2 }, patience:6, grossoCut:0.3, grossoFame:2, grossoDrop:5, gift:{ padrino:0.1, grosso:0.05 }, bonusPts:{ padrino:2, grosso:1 } },
+  boss: { padrinoP:[0.02, 0.03, 0.05, 0.07, 0.10], grossoP:[0.04, 0.06, 0.08, 0.11, 0.14], pay:{ padrino:1.25, grosso:2 }, patience:6, grossoCut:0.3, grossoFame:2, grossoDrop:5, gift:{ padrino:0.5, grosso:0.05 }, bonusPts:{ padrino:8, grosso:1 } },
   lv: { S:[600, 2500, 3000, 8000, 20000],      // budget "normale" di un incarico in ciascuna categoria: vale 2 punti
         cost:[1, 1.5, 2, 2, 2.5],               // punti per salire di un numero, per categoria (più in alto, più lento)
         gateDel:[5, 7, 9, 11], gateVal:[3000, 12000, 35000, 120000], // per passare alla categoria dopo: consegne minime e valore minimo consegnato
@@ -3639,6 +3650,7 @@ function lvGain(pts, val, sale) {
   }
   if (G.lvl >= 99) { G.lvl = 99; G.prog = 0; }
   if (typeof EV !== 'undefined') EV.queue(before, G.lvl);   // sfide e retate a livelli fissi
+  if (bandOf(G.lvl) > bandOf(before)) setTimeout(() => bandUp(bandOf(G.lvl)), 450);
   return G.lvl - before;
 }
 function lvDrop(n) { const before = G.lvl; G.lvl = Math.max(lvFloor(G.lvl), G.lvl - n); G.prog = 0; return before - G.lvl; }
@@ -3951,6 +3963,113 @@ function trFakeGame(T, inc, fk) {
     G.ui.pitch = { kind:'tr', u:fk.uid, cname:c.name, boss, w:boss ? .09 : .16, period:boss ? 1100 : 1350, phase:'ready', after }; G.ui.pitch.zPer = G.ui.pitch.period * 1.9; G.ui.pitch.z = zonePos(G.ui.pitch, 0);
     setTimeout(() => openSheet('pitch', fk.uid), 0);
   }
+}
+
+/* ---------- 14/12: L'originale del Padrino: il suo pezzo arriva in tre copie uguali, solo una è vera ---------- */
+const OG = { hard:true, base:null };
+{ const R = (a, b) => a + Math.random() * (b - a);
+OG.alter = function (avoid, relax = 0) {
+    // falsi credibili: due colori scambiati, un dettaglio di un altro colore, un dettaglio che manca, il profilo un po' diverso
+    const b = this.base, w = b.width, h = b.height, bx = b.getContext('2d', { willReadFrequently:true }), px = bx.getImageData(0, 0, w, h).data;
+    let opaque = 0; for (let p = 3; p < px.length; p += 4) if (px[p] > 200) opaque++;
+    const hard = this.hard, far = (cx, cy, r) => !avoid || avoid.spots.every(q => Math.hypot(cx - q.cx, cy - q.cy) > r + q.r + 8);
+    const region = (sx, sy, tol, cap) => {
+      const i0 = (sy * w + sx) * 4, r0 = px[i0], g0 = px[i0 + 1], b0 = px[i0 + 2], out = [], st = [sy * w + sx], vis = new Uint8Array(w * h); vis[st[0]] = 1;
+      while (st.length) { const q = st.pop(); out.push(q); if (out.length > cap) return null;
+        const x = q % w, y = (q - x) / w; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X; if (vis[n]) continue; const m = n * 4;
+          if (px[m + 3] > 200 && Math.abs(px[m] - r0) + Math.abs(px[m + 1] - g0) + Math.abs(px[m + 2] - b0) < tol) { vis[n] = 1; st.push(n); } } }
+      return out;
+    };
+    const box = reg => { let x0 = w, y0 = h, x1 = 0, y1 = 0; for (const q of reg) { const x = q % w, y = (q - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { cx:(x0 + x1) / 2, cy:(y0 + y1) / 2, r:Math.max(x1 - x0, y1 - y0) / 2 + 5 }; };
+    const rgb2hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2; if (M === m) return [0, 0, l]; const d = M - m, s = l > .5 ? d / (2 - M - m) : d / (M + m); let hh = M === r ? (g - b) / d + (g < b ? 6 : 0) : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [hh / 6, s, l]; };
+    const hsl2rgb = (hh, s, l) => { if (!s) return [l * 255, l * 255, l * 255]; const f = (p, q, t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [f(p, q, hh + 1 / 3) * 255, f(p, q, hh) * 255, f(p, q, hh - 1 / 3) * 255]; };
+    const seed = () => { for (let t = 0; t < 60; t++) { const x = Math.floor(R(2, w - 2)), y = Math.floor(R(2, h - 2)); if (px[(y * w + x) * 4 + 3] > 230) return [x, y]; } return null; };
+    // il falso vale solo se la differenza si vede davvero: abbastanza pixel cambiati in modo netto
+    const visible = (d, spots, maxF) => { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - px[k]) + Math.abs(d[k + 1] - px[k + 1]) + Math.abs(d[k + 2] - px[k + 2]) + Math.abs(d[k + 3] - px[k + 3]) > 80) n++;
+      return n >= opaque * (hard ? .0018 : .0035) * (1 - relax * .3) && n <= opaque * maxF; };
+    const done = (d, spots, type) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return { c, spots, type }; };
+    for (let tries = 0; tries < 500; tries++) {
+      const z = Math.random(), type = z < .3 ? 'scambio' : z < .55 ? 'colore' : z < .8 ? 'manca' : 'bordo', sd = seed(); if (!sd) continue; const [sx, sy] = sd, k0 = (sy * w + sx) * 4;
+      const d = new Uint8ClampedArray(px);
+      if (type === 'scambio') {
+        const A = region(sx, sy, 40, opaque * .12); if (!A || A.length < opaque * .01) continue; const [ha, sa, la] = rgb2hsl(px[k0], px[k0 + 1], px[k0 + 2]); if (sa < .3) continue;
+        let B = null, hb, sb, lb; for (let t = 0; t < 60 && !B; t++) { const q = seed(); if (!q) break; const m = (q[1] * w + q[0]) * 4; [hb, sb, lb] = rgb2hsl(px[m], px[m + 1], px[m + 2]);
+          const dh = Math.min(Math.abs(hb - ha), 1 - Math.abs(hb - ha)); if (sb < .3 || dh < .15) continue; const rb = region(q[0], q[1], 40, opaque * .12); if (rb && rb.length > A.length * .5 && rb.length < A.length * 2 && !rb.some(v => A.includes(v))) B = rb; }
+        if (!B) continue; const sa1 = box(A), sb1 = box(B); if (!far(sa1.cx, sa1.cy, sa1.r) || !far(sb1.cx, sb1.cy, sb1.r)) continue;
+        const paint = (reg, H2, S2, L1, L2) => { for (const q of reg) { const k = q * 4, [, , l] = rgb2hsl(px[k], px[k + 1], px[k + 2]), c = hsl2rgb(H2, S2, Math.min(.95, l * L2 / Math.max(.05, L1))); d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; } };
+        paint(A, hb, sb, la, lb); paint(B, ha, sa, lb, la);
+        if (Math.max(sa1.r, sb1.r) < Math.max(w, h) * .25 && visible(d, null, hard ? .1 : .2)) return done(d, [sa1, sb1], type); continue;
+      }
+      if (type === 'colore' || type === 'manca') {
+        const lo = type === 'colore' ? (hard ? .003 : .005) : (hard ? .002 : .003), hi = type === 'colore' ? (hard ? .015 : .03) : (hard ? .01 : .018);
+        const reg = region(sx, sy, 46, opaque * hi); if (!reg || reg.length < opaque * lo) continue; const sp = box(reg); if (!far(sp.cx, sp.cy, sp.r) || sp.r > Math.max(w, h) * .22) continue;
+        if (type === 'colore') {
+          const [hh, ss] = rgb2hsl(px[k0], px[k0 + 1], px[k0 + 2]), gold = hh > .07 && hh < .17 && ss > .3, grey = ss < .14, dl = (hard ? R(.12, .16) : R(.16, .24)) * (Math.random() < .5 ? 1 : -1);
+          for (const q of reg) { const k = q * 4, [h2, s2, l2] = rgb2hsl(d[k], d[k + 1], d[k + 2]); const c = gold ? hsl2rgb(h2, s2 * .1, Math.min(.92, l2 * 1.05)) : grey ? hsl2rgb(.12, .5, l2 * .95) : hsl2rgb(h2, s2, Math.max(.04, Math.min(.96, l2 + dl))); d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; }
+        } else {
+          const set = new Set(reg), cnt = {}; let best = null, bn = 0, out = false;
+          for (const q of reg) { const x = q % w, y = (q - x) / w; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const n = (y + dy) * w + x + dx; if (set.has(n) || n < 0 || n >= w * h) continue; const m = n * 4; if (px[m + 3] < 200) { out = true; continue; } const key = (px[m] >> 4) + ',' + (px[m + 1] >> 4) + ',' + (px[m + 2] >> 4); cnt[key] = (cnt[key] || 0) + 1; if (cnt[key] > bn) { bn = cnt[key]; best = m; } } }
+          if (out || best === null) continue; let tot = 0; for (const k in cnt) tot += cnt[k]; if (bn / tot < .6) continue;
+          for (const q of reg) { const k = q * 4; d[k] = px[best]; d[k + 1] = px[best + 1]; d[k + 2] = px[best + 2]; }
+        }
+        if (visible(d, null, hard ? .02 : .04)) return done(d, [sp], type); continue;
+      }
+      // bordo: il profilo si gonfia o rientra in un punto, come uno stampo diverso
+      const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : px[(Math.round(y) * w + Math.round(x)) * 4 + 3];
+      let ex = sx, ey = sy, found = false; const ang = R(0, 6.28); for (let t = 0; t < Math.max(w, h); t++) { const X = sx + Math.cos(ang) * t, Y = sy + Math.sin(ang) * t; if (A(X, Y) < 100) { ex = X; ey = Y; found = true; break; } } if (!found) continue;
+      let nx = A(ex - 4, ey) - A(ex + 4, ey), ny = A(ex, ey - 4) - A(ex, ey + 4), nl = Math.hypot(nx, ny); if (nl < 40) continue; nx /= nl; ny /= nl;
+      const r = Math.max(w, h) * (hard ? R(.05, .065) : R(.065, .085)), amp = (hard ? R(4.5, 6) : R(7, 10)) * (Math.random() < .5 ? 1 : -1); if (!far(ex, ey, r)) continue;
+      for (let y = Math.max(0, Math.floor(ey - r)); y < Math.min(h, ey + r); y++) for (let x = Math.max(0, Math.floor(ex - r)); x < Math.min(w, ex + r); x++) {
+        const dd = Math.hypot(x - ex, y - ey); if (dd >= r) continue; const f = (1 - dd / r) ** 2 * amp, X = Math.round(x - nx * f), Y = Math.round(y - ny * f), k = (y * w + x) * 4;
+        if (X < 0 || Y < 0 || X >= w || Y >= h) { d[k + 3] = 0; continue; } const m = (Y * w + X) * 4; d[k] = px[m]; d[k + 1] = px[m + 1]; d[k + 2] = px[m + 2]; d[k + 3] = px[m + 3]; }
+      if (visible(d, null, hard ? .02 : .04)) return done(d, [{ cx:ex, cy:ey, r:r * .75 }], type);
+    }
+    // mai due falsi uguali: se non trovo un difetto diverso dal primo, allento un po' le regole o cambio oggetto
+    return relax < 2 ? this.alter(avoid, relax + 1) : null;
+  };
+}
+function itemCanvas(item, cb) {
+  let url = item.img && IMG[item.img] ? IMG[item.img] : null;
+  if (!url) { let svg = String(art(item, 'og')).trim(); const m = svg.match(/<svg[^>]*>/); if (!m) return cb(null); svg = svg.slice(svg.indexOf(m[0])); svg = svg.slice(0, svg.lastIndexOf('</svg>') + 6); let h = m[0];
+    if (!/xmlns=/.test(h)) h = h.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'); if (!/\swidth=/.test(h)) h = h.replace('<svg', '<svg width="360" height="360"'); svg = svg.replace(m[0], h);
+    url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+  const im = new Image(); im.onload = () => { const w0 = im.naturalWidth || 360, h0 = im.naturalHeight || 360, k = 340 / Math.max(w0, h0), c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c); };
+  im.onerror = () => cb(null); im.src = url;
+}
+function skillOrig(item, done) {
+  itemCanvas(item, base => {
+    let f1 = null, f2 = null;
+    try { OG.hard = true; OG.base = base; f1 = base && OG.alter(null); f2 = f1 && OG.alter(f1); } catch (e) { f1 = null; }
+    if (!f1 || !f2) return done(true);
+    const cards = [{ c:base, real:true }, { c:f1.c, spot:f1 }, { c:f2.c, spot:f2 }].sort(() => Math.random() - .5);
+    const el = skillLayer('Il pezzo del Padrino', 'Solo uno è vero. Toccalo.'); el.classList.add('og');
+    const st = el.querySelector('#skstage'), go = el.querySelector('#skgo'), res = el.querySelector('#skres');
+    go.style.visibility = 'hidden'; st.innerHTML = '<canvas></canvas>';
+    const cv = st.querySelector('canvas'), ctx = cv.getContext('2d'), T = 10000, t0 = performance.now(); let W = 0, H = 0, picked = null, alive = true;
+    const fit = () => { const d = Math.min(2, devicePixelRatio || 1); W = st.clientWidth; H = st.clientHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }; fit();
+    const rects = () => { const ar = base.width / base.height, avail = H - 30, ch = Math.min(avail / 2 - 18, ((W - 36) / 2) / ar), cw = ch * ar, y0 = 10 + (avail - 2 * ch - 22) / 2;
+      return cards.map((_, n) => n < 2 ? { x:W / 2 + (n ? 8 : -8 - cw), y:y0, w:cw, h:ch } : { x:(W - cw) / 2, y:y0 + ch + 22, w:cw, h:ch }); };
+    const pick = n => { if (picked !== null) return; picked = n; const win = n >= 0 && cards[n].real;
+      res.textContent = win ? 'È quello vero' : 'Era un falso'; res.className = 'skres ' + (win ? 'c-go' : 'c-risk');
+      go.style.visibility = ''; go.textContent = 'Avanti'; go.className = 'btn skgo ' + (win ? 'win' : 'lose'); go.onclick = () => { alive = false; skillClose(); done(win); }; };
+    st.addEventListener('pointerdown', e => { e.preventDefault(); if (picked !== null) return; const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const n = rects().findIndex(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); if (n >= 0) pick(n); });
+    const frame = () => { if (!alive) return; const left = Math.max(0, 1 - (performance.now() - t0) / T); if (!left && picked === null) pick(-1);
+      ctx.clearRect(0, 0, W, H); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; ctx.strokeRect(5, 5, W - 10, H - 10);
+      const rs = rects(); cards.forEach((cd, n) => { const q = rs[n]; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(q.x + q.w / 2, q.y + q.h * .97, q.w * .4, q.h * .05, 0, 0, 7); ctx.fill(); ctx.drawImage(cd.c, q.x, q.y, q.w, q.h);
+        if (picked !== null) { const k = q.w / base.width; ctx.lineWidth = 3;
+          if (cd.spot) { ctx.strokeStyle = '#ff5a4a'; for (const s of cd.spot.spots) { ctx.beginPath(); ctx.arc(q.x + s.cx * k, q.y + s.cy * k, s.r * k + 4, 0, 7); ctx.stroke(); } }
+          if (cd.real || n === picked) { ctx.strokeStyle = cd.real ? '#2fc874' : '#ff5a4a'; ctx.strokeRect(q.x - 5, q.y - 5, q.w + 10, q.h + 10); } } });
+      if (picked === null) { ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(14, H - 16, W - 28, 6); ctx.fillStyle = '#f2b632'; ctx.fillRect(14, H - 16, (W - 28) * left, 6); }
+      requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  });
+}
+/* ---------- 14/12: nuova fascia: un momento tutto per te ---------- */
+function bandUp(b) {
+  const old = document.getElementById('bandup'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'bandup';
+  el.innerHTML = `<div class="bu"><i class="bu-r"></i><div class="bu-k">Nuova fascia</div><div class="bu-n">${esc(rankName(b))}</div><div class="bu-l">Livello ${G.lvl}</div></div>`;
+  const close = () => el.remove(); el.addEventListener('pointerdown', close); setTimeout(close, 3600); document.body.appendChild(el);
 }
 function fakeGate(e, ref) {   // true = la vendita si ferma (si apre Persuadilo, oppure ti hanno beccato)
   if (!e || !e.fake) return false;
@@ -4633,6 +4752,8 @@ function acquire(lot, price, via) {
   G.result = { kind:'won', lot, price, via, entry:e.uid, mine:e.mine, borrowed };
   G.state = 'LOT_RESULT'; render(); flashMoney(); window.scrollTo({ top:0 });
   hush(`Nel bunker: ${BY_ID[lot.itemId].name}`);
+  if (G.inc && G.inc.boss === 'padrino' && e.incId === G.inc.id && matches(lot.itemId, G.inc) && !e.fake)
+    skillOrig(BY_ID[lot.itemId], win => { if (!win) { e.fake = true; e.appraised = 'falso'; note(`Il pezzo per il Padrino è un falso: ${nm(lot.itemId)}`); } save(); render(); });
 }
 function unsold() { const lot = curLot(); stopLoop(); consume(lot); G.stats.unsold++; hush(`Lotto ${lot.n} invenduto`); nextLot(); }
 function rivalWins() {
@@ -5509,7 +5630,7 @@ function flashMoney() { document.querySelectorAll('.money strong').forEach(el =>
 const INC_COL = ['#d9b36a', '#5fb3c9', '#c77fb8', '#8fc97a'];
 const incCol = i => INC_COL[i.col || 0];
 const patOf = i => Math.min(1, (G.day - i.startDay) / patDays(i));
-const bossTag = i => i && i.boss ? `<div class="bosstag">${i.boss === 'padrino' ? 'Padrino · paga il triplo' : 'Pezzo grosso · paga il doppio'} · non perdona</div>` : '';
+const bossTag = i => i && i.boss ? `<div class="bosstag">${i.boss === 'padrino' ? 'Padrino · salto di livello' : 'Pezzo grosso · paga il doppio'} · non perdona</div>` : '';
 const incName = i => clientOf(i.clientId).name;
 /* altre proposte sullo stesso pezzo: se lo vendi a uno, le altre spariscono (avvisa prima) */
 const rivalsFor = (e, skip) => { const out = [];
@@ -5702,7 +5823,7 @@ const HELP = [
     ['Vendere un falso', 'A un compratore del bunker puoi rifilarlo come vero: il gioco ti avvisa che è un falso e parte Persuadilo. Più vale il pezzo, più è difficile. Se lo manchi e se ne accorge: vendita saltata, piccola multa e un po’ di fama in meno.'],
     ['Box chiusa', 'Per sbarazzarti della roba: più pezzi in una box a un prezzo tuo (di base pagato +10%). Chi la compra non sa cosa c’è dentro e guarda solo il prezzo. Il colore ti dice se ci guadagni, vai in pari o ci perdi. Chi la compra la apre e ti fa sapere se è contento, se gli sta bene o se si sente fregato. Se rifili fuffa cara la voce gira e non puoi vendere box per 7 giorni, 14 se lo freghi di brutto.'],
     ['Proporre un falso', 'In «Proponi un pezzo» puoi mettere anche un falso. Se il cliente accetta, giochi un minigioco (Persuadilo o la Torre): se vinci ci casca, se perdi se ne accorge. Col Padrino e il Pezzo grosso è molto più difficile: se ci cascano diventi una leggenda (regalo doppio e un livello in più), se se ne accorgono è come averli delusi. Anche loro accettano proposte, ma se la trattativa non va in porto si offendono e perdono pazienza.'],
-    ['Padrino', 'Paga il triplo, ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
+    ['Padrino', 'Budget stretto, ma se lo accontenti fai un salto di livello deciso e ricevi un bel regalo. Il suo pezzo arriva in tre copie uguali: solo una è vera. Se prendi un falso puoi ancora provare a rifilarglielo. Ma se lo deludi (un falso, una rinuncia, troppa attesa) si prende il pezzo più bello del tuo bunker e torni in strada con 100 €. Per chi vuole svoltare, o è alla frutta.'],
     ['Pezzo grosso', 'Paga il doppio, ma se lo deludi perdi un terzo dei tuoi soldi, un po’ di fama e 5 livelli. Con lui niente Persuadilo.'],
     ['Non deluderli', 'Cosa vogliono Padrino e Pezzo grosso lo scopri solo dopo aver accettato: prima decidi se rischiare. Con loro fai periziare il pezzo prima di consegnarlo, paga gli informatori: costano poco rispetto a quello che rischi.'],
     ['Proponi un pezzo', 'Non trovi quello che chiede? Chiamalo e proponigli un pezzo del bunker, o fino a 3 insieme: conta quanto lo attira ognuno (lo stesso tipo molto, uno vicino abbastanza, uno lontano poco; gli animali dipende dal carattere; un’arma fuori posto non la conta e lo infastidisce). Se accetta, si prende tutto. È una trattativa vera: ogni turno decidi il prezzo e cosa dirgli. Il prezzo parte poco sopra quanto l’hai pagato. Il cliente non sa quanto vale davvero: si fa un’idea sul tuo primo prezzo, quindi partire alto conta. Ma chi se ne intende se ne accorge, e se esageri si irrita. lo alzi e lo abbassi come vuoi (Scendo tanto, Scendo poco, Salgo poco, Salgo tanto) o lo scrivi, fino al suo budget, che è il massimo che può pagare. Il cliente ha un carattere che non vedi e che cambia ogni volta: c’è chi si scioglie con la storia del pezzo, chi vuole le carte, chi pensa solo all’affare. Capiscilo dalle risposte. Il clima mostra quanto si fida, i pallini quanta pazienza gli resta. Ripetere la stessa frase rende meno, e il tira e molla col prezzo non piace a nessuno. A volte succede qualcosa (uno scambio, una prova, una cifra capita male): scegli bene. Se il prezzo è sotto il suo budget puoi dirgli che gli fai risparmiare. Una proposta assurda (un revolver a chi vuole un gattino) o un litigio fanno scendere la sua pazienza. Un affare così vale meno livello di una consegna vera. Conta quanto il pezzo è vicino a quello che chiedeva: stesso tipo e valore simile lo convincono molto di più. In asta questi pezzi li vedi segnati «Simile».'],
