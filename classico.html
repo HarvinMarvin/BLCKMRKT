@@ -4052,13 +4052,24 @@ function skillOrig(item, done) {
     const pick = n => { if (picked !== null) return; picked = n; const win = n >= 0 && cards[n].real;
       res.textContent = win ? 'È quello vero' : 'Era un falso'; res.className = 'skres ' + (win ? 'c-go' : 'c-risk');
       go.style.visibility = ''; go.textContent = 'Avanti'; go.className = 'btn skgo ' + (win ? 'win' : 'lose'); go.onclick = () => { alive = false; skillClose(); done(win); }; };
-    st.addEventListener('pointerdown', e => { e.preventDefault(); if (picked !== null) return; const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const n = rects().findIndex(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); if (n >= 0) pick(n); });
+    // due dita per ingrandire, un dito per spostarti quando sei ingrandito, un tocco fermo per scegliere
+    let z = { s:1, x:0, y:0 }, pinch = null, moved = false; const pts = new Map(), at = e => { const r = st.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const clampZ = () => { if (z.s <= 1) { z = { s:1, x:0, y:0 }; return; } z.x = Math.min(0, Math.max(W - W * z.s, z.x)); z.y = Math.min(0, Math.max(H - H * z.s, z.y)); };
+    st.style.touchAction = 'none';
+    st.addEventListener('pointerdown', e => { e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) {} const [x, y] = at(e); pts.set(e.pointerId, { x, y, x0:x, y0:y }); moved = pts.size > 1;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d:Math.hypot(a.x - b.x, a.y - b.y) || 1, z:z.s, mx:(a.x + b.x) / 2, my:(a.y + b.y) / 2, ox:z.x, oy:z.y }; } });
+    st.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const [x, y] = at(e), lx = p.x, ly = p.y; p.x = x; p.y = y; if (Math.hypot(x - p.x0, y - p.y0) > 10) moved = true;
+      if (pts.size >= 2 && pinch) { const [a, b] = [...pts.values()], s = Math.max(1, Math.min(4, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, wx = (pinch.mx - pinch.ox) / pinch.z, wy = (pinch.my - pinch.oy) / pinch.z; z = { s, x:mx - wx * s, y:my - wy * s }; }
+      else if (z.s > 1) { z.x += x - lx; z.y += y - ly; } clampZ(); });
+    const up = e => { if (!pts.has(e.pointerId)) return; const [x, y] = at(e); pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (!pts.size && !moved && picked === null) { const mx = (x - z.x) / z.s, my = (y - z.y) / z.s, n = rects().findIndex(q => mx >= q.x && mx <= q.x + q.w && my >= q.y && my <= q.y + q.h); if (n >= 0) pick(n); } };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
     const frame = () => { if (!alive) return; const left = Math.max(0, 1 - (performance.now() - t0) / T); if (!left && picked === null) pick(-1);
       ctx.clearRect(0, 0, W, H); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; ctx.strokeRect(5, 5, W - 10, H - 10);
-      const rs = rects(); cards.forEach((cd, n) => { const q = rs[n]; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(q.x + q.w / 2, q.y + q.h * .97, q.w * .4, q.h * .05, 0, 0, 7); ctx.fill(); ctx.drawImage(cd.c, q.x, q.y, q.w, q.h);
+      const rs = rects(); ctx.save(); ctx.translate(z.x, z.y); ctx.scale(z.s, z.s); cards.forEach((cd, n) => { const q = rs[n]; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(q.x + q.w / 2, q.y + q.h * .97, q.w * .4, q.h * .05, 0, 0, 7); ctx.fill(); ctx.drawImage(cd.c, q.x, q.y, q.w, q.h);
         if (picked !== null) { const k = q.w / base.width; ctx.lineWidth = 3;
           if (cd.spot) { ctx.strokeStyle = '#ff5a4a'; for (const s of cd.spot.spots) { ctx.beginPath(); ctx.arc(q.x + s.cx * k, q.y + s.cy * k, s.r * k + 4, 0, 7); ctx.stroke(); } }
-          if (cd.real || n === picked) { ctx.strokeStyle = cd.real ? '#2fc874' : '#ff5a4a'; ctx.strokeRect(q.x - 5, q.y - 5, q.w + 10, q.h + 10); } } });
+          if (cd.real || n === picked) { ctx.strokeStyle = cd.real ? '#2fc874' : '#ff5a4a'; ctx.strokeRect(q.x - 5, q.y - 5, q.w + 10, q.h + 10); } } }); ctx.restore();
       if (picked === null) { ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(14, H - 16, W - 28, 6); ctx.fillStyle = '#f2b632'; ctx.fillRect(14, H - 16, (W - 28) * left, 6); }
       requestAnimationFrame(frame); };
     requestAnimationFrame(frame);
