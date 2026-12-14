@@ -3989,7 +3989,7 @@ OG.alter = function (avoid, relax = 0) {
       return n >= opaque * (hard ? .0018 : .0035) * (1 - relax * .3) && n <= opaque * maxF; };
     const done = (d, spots, type) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return { c, spots, type }; };
     for (let tries = 0; tries < 500; tries++) {
-      const z = Math.random(), type = z < .3 ? 'scambio' : z < .55 ? 'colore' : z < .8 || this.noEdge ? 'manca' : 'bordo', sd = seed(); if (!sd) continue; const [sx, sy] = sd, k0 = (sy * w + sx) * 4;
+      const z = Math.random(), type = z < .2 ? 'scambio' : z < .42 ? 'colore' : z < .85 || this.noEdge ? 'manca' : 'bordo', sd = seed(); if (!sd) continue; const [sx, sy] = sd, k0 = (sy * w + sx) * 4;
       const d = new Uint8ClampedArray(px);
       if (type === 'scambio') {
         const A = region(sx, sy, 40, opaque * .12); if (!A || A.length < opaque * .01) continue; const [ha, sa, la] = rgb2hsl(px[k0], px[k0 + 1], px[k0 + 2]); if (sa < .3) continue;
@@ -4001,7 +4001,7 @@ OG.alter = function (avoid, relax = 0) {
         if (Math.max(sa1.r, sb1.r) < Math.max(w, h) * .25 && visible(d, null, hard ? .1 : .2)) return done(d, [sa1, sb1], type); continue;
       }
       if (type === 'colore' || type === 'manca') {
-        const lo = type === 'colore' ? (hard ? .003 : .005) : (hard ? .002 : .003), hi = type === 'colore' ? (hard ? .015 : .03) : (hard ? .01 : .018);
+        const lo = type === 'colore' ? (hard ? .003 : .005) : (hard ? .002 : .003), hi = type === 'colore' ? (hard ? .015 : .03) : (hard ? .018 : .035);
         const reg = region(sx, sy, 46, opaque * hi); if (!reg || reg.length < opaque * lo) continue; const sp = box(reg); if (!far(sp.cx, sp.cy, sp.r) || sp.r > Math.max(w, h) * .22) continue;
         if (type === 'colore') {
           const [hh, ss] = rgb2hsl(px[k0], px[k0 + 1], px[k0 + 2]), gold = hh > .07 && hh < .17 && ss > .3, grey = ss < .14, dl = (hard ? R(.12, .16) : R(.16, .24)) * (Math.random() < .5 ? 1 : -1);
