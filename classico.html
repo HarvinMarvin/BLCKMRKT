@@ -3989,7 +3989,7 @@ OG.alter = function (avoid, relax = 0) {
       return n >= opaque * (hard ? .0018 : .0035) * (1 - relax * .3) && n <= opaque * maxF; };
     const done = (d, spots, type) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return { c, spots, type }; };
     for (let tries = 0; tries < 500; tries++) {
-      const z = Math.random(), type = z < .3 ? 'scambio' : z < .55 ? 'colore' : z < .8 ? 'manca' : 'bordo', sd = seed(); if (!sd) continue; const [sx, sy] = sd, k0 = (sy * w + sx) * 4;
+      const z = Math.random(), type = z < .3 ? 'scambio' : z < .55 ? 'colore' : z < .8 || this.noEdge ? 'manca' : 'bordo', sd = seed(); if (!sd) continue; const [sx, sy] = sd, k0 = (sy * w + sx) * 4;
       const d = new Uint8ClampedArray(px);
       if (type === 'scambio') {
         const A = region(sx, sy, 40, opaque * .12); if (!A || A.length < opaque * .01) continue; const [ha, sa, la] = rgb2hsl(px[k0], px[k0 + 1], px[k0 + 2]); if (sa < .3) continue;
@@ -4039,7 +4039,7 @@ function itemCanvas(item, cb) {
 function skillOrig(item, done) {
   itemCanvas(item, base => {
     let f1 = null, f2 = null;
-    try { OG.hard = true; OG.base = base; f1 = base && OG.alter(null); f2 = f1 && OG.alter(f1); } catch (e) { f1 = null; }
+    try { OG.hard = true; OG.base = base; OG.noEdge = item.cat === 'antichita' || item.tags.some(t => t === 'moneta' || t === 'antico'); f1 = base && OG.alter(null); f2 = f1 && OG.alter(f1); } catch (e) { f1 = null; }
     if (!f1 || !f2) return done(true);
     const cards = [{ c:base, real:true }, { c:f1.c, spot:f1 }, { c:f2.c, spot:f2 }].sort(() => Math.random() - .5);
     const el = skillLayer('Il pezzo del Padrino', 'Solo uno è vero. Toccalo.'); el.classList.add('og');
