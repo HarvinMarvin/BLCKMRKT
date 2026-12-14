@@ -4066,7 +4066,7 @@ function skillOrig(item, done) {
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
     const frame = () => { if (!alive) return; const left = Math.max(0, 1 - (performance.now() - t0) / T); if (!left && picked === null) pick(-1);
       ctx.clearRect(0, 0, W, H); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2; ctx.strokeRect(5, 5, W - 10, H - 10);
-      const rs = rects(); ctx.save(); ctx.translate(z.x, z.y); ctx.scale(z.s, z.s); cards.forEach((cd, n) => { const q = rs[n]; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(q.x + q.w / 2, q.y + q.h * .97, q.w * .4, q.h * .05, 0, 0, 7); ctx.fill(); ctx.drawImage(cd.c, q.x, q.y, q.w, q.h);
+      const rs = rects(); ctx.save(); ctx.beginPath(); ctx.rect(6, 6, W - 12, H - 12); ctx.clip(); ctx.translate(z.x, z.y); ctx.scale(z.s, z.s); cards.forEach((cd, n) => { const q = rs[n]; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(q.x + q.w / 2, q.y + q.h * .97, q.w * .4, q.h * .05, 0, 0, 7); ctx.fill(); ctx.drawImage(cd.c, q.x, q.y, q.w, q.h);
         if (picked !== null) { const k = q.w / base.width; ctx.lineWidth = 3;
           if (cd.spot) { ctx.strokeStyle = '#ff5a4a'; for (const s of cd.spot.spots) { ctx.beginPath(); ctx.arc(q.x + s.cx * k, q.y + s.cy * k, s.r * k + 4, 0, 7); ctx.stroke(); } }
           if (cd.real || n === picked) { ctx.strokeStyle = cd.real ? '#2fc874' : '#ff5a4a'; ctx.strokeRect(q.x - 5, q.y - 5, q.w + 10, q.h + 10); } } }); ctx.restore();
