@@ -26,7 +26,7 @@ Zenit è un direttore creativo (video AI, Higgsfield). Scrive in italiano, spess
 ## 2. Dove sta tutto
 
 ### GitHub (fonte vera)
-Repository `HarvinMarvin/BLCKMRKT`, ramo `main`, servito con GitHub Pages. Zenit lo usa come app web sulla Home dell'iPhone, anche offline.
+Repository `HarvinMarvin/BLCKMRKT`, ramo `main`, servito con GitHub Pages sul dominio **https://blckmrkt.games/** (dal 15/12/2026 si gioca da lì; file `CNAME`, non toccarlo). Zenit lo usa come app web sulla Home dell'iPhone, anche offline. Indirizzi: `/` (bivio), `/classico.html` (THE GAME), `/nuovo.html` (LITE), `/anello.html` (FLOW).
 
 | File | Cosa |
 |---|---|
@@ -37,6 +37,7 @@ Repository `HarvinMarvin/BLCKMRKT`, ramo `main`, servito con GitHub Pages. Zenit
 | `flow-prova.html` | vecchia prova delle cariche di FLOW, non collegata |
 | `sw.js` | cache offline. **A ogni aggiornamento cambia `VERSIONE`**, sennò i telefoni tengono la vecchia |
 | `strumenti/artefatto.py` | prepara le pagine per gli artefatti (vedi sotto) |
+| `CNAME` | dominio blckmrkt.games |
 | `CONSEGNA.md` | questo file |
 
 Clona con `git clone https://github.com/HarvinMarvin/BLCKMRKT.git`. Se non risponde, usa `add_repo`. Per spingere: `git push -q https://github.com/HarvinMarvin/BLCKMRKT.git main`. Messaggi di commit in italiano, che dicano cosa cambia per il giocatore.
