@@ -3616,6 +3616,7 @@ function note(t) { G.log = G.log || []; G.log.unshift({ day:G.day, t }); if (G.l
 const nm = id => BY_ID[id].name;
 /* salvataggio su questo dispositivo: la partita sopravvive a una ricarica della pagina */
 const SAVE_KEY = 'black-market-beta08';
+const ON_SITE = /\/(classico|nuovo)(\.html)?$/.test(location.pathname);   // 15/12: sul sito (blckmrkt.games) c'è la pagina dei tre giochi
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -4726,6 +4727,7 @@ const A = {
     if (s === 'LOT_RUNNING') { run.acc = elapsed(); run.paused = true; stopLoop(); G.ui.homePaused = true; }
     openSheet('home');
   },
+  hubGo() { A.homeGo(); save(); location.href = './'; },   // 15/12: dal sito torni alla scelta dei tre giochi
   homeGo() {
     const s = G.state; G.ui.homePaused = false;
     if (s === 'LOT_RUNNING') { const lot = curLot(); if (lot) { consume(lot); G.stats.skipped++; } }
@@ -5721,7 +5723,7 @@ function header() {
   const tabs = hub ? `<nav class="tabs" aria-label="Sezioni">
       ${[['clienti', 'acquirente', 'Clienti'], ['aste', 'martelletto', 'Aste'], ['bunker', 'bunker', 'Bunker']].map(([v, i, l]) => `<button data-act="tab" data-v="${v}" ${G.view === v ? 'aria-current="page"' : ''}>${ic(i)}${l}${v === 'bunker' && bunkerTodo() ? `<span class="badge">${bunkerTodo()}</span>` : ''}</button>`).join('')}</nav>` : '';
   $('#bar').innerHTML = `<div class="wrap"><div class="bar-top">
-      ${intro ? '' : `<button class="homeb" data-act="home" aria-label="Home: pagina iniziale">${ic('casa')}</button>`}<div class="brand ${intro ? 'on' : ''}">BLACK <b>MARKET</b></div><div class="sp"></div>
+      ${intro ? (ON_SITE ? `<a class="homeb" href="./" aria-label="Torna ai tre giochi">${ic('casa')}</a>` : '') : `<button class="homeb" data-act="home" aria-label="Home: pagina iniziale">${ic('casa')}</button>`}<div class="brand ${intro ? 'on' : ''}">BLACK <b>MARKET</b></div><div class="sp"></div>
       ${intro ? '' : `<button class="stchip helpchip" data-act="helpSheet" aria-label="Aiuto" title="Aiuto">?</button><button class="stchip" data-act="styleSheet" aria-label="Stile dell’interfaccia" title="Stile"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="8" cy="9" r="3.4" fill="#ff5a4a"/><circle cx="16" cy="9" r="3.4" fill="#3db8ff"/><circle cx="12" cy="15.5" r="3.4" fill="#7dff4a"/></svg></button>
       <button class="bchip" data-act="lootSheet" aria-label="Bunker: ${G.bunker.length} pezzi" ${busy ? 'disabled' : ''}>${ic('bunker')}<span class="num">${G.bunker.length}</span></button>
       <button class="lvchip l${rankIdx() + 1}" data-act="tab" data-v="clienti" style="${lvStyle()}" title="Livello ${G.lvl} · ${rankName()}" aria-label="Livello ${G.lvl}, ${rankName()}"><b class="num">${pad2(G.lvl)}</b><span>${rankName()}</span>${boosted() ? '<em>×2</em>' : ''}</button>
@@ -6617,7 +6619,7 @@ function openSheet(kind, arg) {
     const c = G.city ? cityOf(G.city) : null;
     html = `<div class="eyebrow">Home</div><h2>Torni alla pagina iniziale?</h2>
       <p class="desc">${c ? `Esci dalla sala di ${c.name}: la trasferta non viene restituita e il posto riapre tra ${CFG.reopenDays} giorni.` : ''}${G.state === 'LOT_RUNNING' ? ' Il lotto in corso viene saltato (l’asta è in pausa finché decidi).' : ''}${G.state === 'TRADE' ? ' Lasci perdere la trattativa.' : ''}${G.inc ? ' L’incarico resta aperto.' : ''}</p>
-      <div class="row"><button class="btn btn-gold" data-act="homeGo">Pagina iniziale</button><button class="btn btn-ghost" data-act="close">Resto qui</button></div>`;
+      <div class="row"><button class="btn btn-gold" data-act="homeGo">Pagina iniziale</button><button class="btn btn-ghost" data-act="close">Resto qui</button></div>${ON_SITE ? '<button class="btn btn-ghost" style="width:100%;margin-top:8px" data-act="hubGo">Torna ai tre giochi</button>' : ''}`;
   }
   else if (kind === 'fake') { const e = G.bunker.find(x => x.uid === arg), it = BY_ID[e.itemId], c = G.inc ? clientOf(G.inc.clientId) : null;
     html = `<div class="eyebrow">Consegna rifiutata</div><div class="mini"><div class="pl">${art(it, 'fk' + e.uid)}</div><div><h2 style="font-size:22px">${esc(it.name)}</h2><p class="c-risk"><b>È un falso.</b></p></div></div>
