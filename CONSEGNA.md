@@ -50,6 +50,7 @@ Clona con `git clone https://github.com/HarvinMarvin/BLCKMRKT.git`. Se non rispo
 | Black Market (THE GAME, copia fissata in alto) | `e06d845d-052a-434b-8694-682a89db78cc` | pubblico | stesso file |
 | BLCK MRKT - FLOW | `25887f9a-d26b-40c7-82e8-b29db0f4b05d` | privato | |
 | BLCK MRKT · minigiochi | `d4812b2a-654b-4825-bf2c-66f26e7151a6` | privato | pagina di prova dei minigiochi |
+| BLCK MRKT · Palestra | `83d07b44-883a-46bb-b785-65009648a04e` | privato | classico.html con `window.PALESTRA = 1` in testa e solo 140 illustrazioni dentro (le altre vuote), così sta sotto i 32 MB |
 | Combattimenti / Prove retate / Prova Torre / Prova Persuadilo / La Notte / tre minigiochi | vari | privati | prove vecchie |
 
 Il LITE non ha un artefatto suo: vive solo su GitHub.
