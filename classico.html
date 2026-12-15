@@ -7749,9 +7749,9 @@ function fuga(onEnd) {
       HOST.innerHTML = ''; fuga((ok, why) => fine(ok, why)); }); }
     if (MG[k] && k !== 'torre') { HOST.innerHTML = '<div id="mgh"></div>'; stopCur = MINI(HOST.querySelector('#mgh'), k, band, ok => { stopCur = null; fine(ok); }); return; }
     if (k === 'torre') { HOST.innerHTML = ''; skillTorre({ hard:band >= 3, title:'Le piastre', sub:'Lascia la piastra: se regge sull’altra è fatta. Se cade, salta tutto.', win:'Regge!', lose:'È caduta' }, ok => fine(ok)); return ownSkill(); }
-    if (k === 'padrino') { const pool = CATALOG.filter(it => it.img && !it.set && !it.box && it.est >= 2000); const it = pool[Math.floor(rnd() * pool.length)];
+    if (k === 'padrino') { const pool = CATALOG.filter(it => it.img && window.BM.IMG[it.img] && !it.set && !it.box && it.est >= 2000); const it = pool[Math.floor(rnd() * pool.length)];
       HOST.innerHTML = ''; skillOrig(it, ok => fine(ok, ok ? 'Hai preso quello vero.' : 'Era un falso.')); return ownSkill(); }
-    if (k === 'persuadi') { const pool = CATALOG.filter(it => it.img && !it.set && !it.box); const it = pool[Math.floor(rnd() * pool.length)], u = uid('b');
+    if (k === 'persuadi') { const pool = CATALOG.filter(it => it.img && window.BM.IMG[it.img] && !it.set && !it.box); const it = pool[Math.floor(rnd() * pool.length)], u = uid('b');
       G.bunker.push({ uid:u, itemId:it.id, cost:0, mine:true, incId:null, day:G.day, listed:false, fake:true, appraised:'falso' });
       G.ui.pitch = { kind:'tr', u, cname:'Il cliente', boss:band >= 4, w:[.2, .18, .16, .13, .1][band], period:[1500, 1420, 1350, 1250, 1150][band], phase:'ready', after:hit => { G.bunker = G.bunker.filter(x => x.uid !== u); fine(hit, hit ? 'Ci è cascato.' : 'Se n’è accorto.'); } };
       G.ui.pitch.zPer = G.ui.pitch.period * 1.9; G.ui.pitch.z = zonePos(G.ui.pitch, 0); hide(true); return openSheet('pitch', u); }
