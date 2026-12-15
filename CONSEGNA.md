@@ -38,6 +38,7 @@ Repository `HarvinMarvin/BLCKMRKT`, ramo `main`, servito con GitHub Pages sul do
 | `sw.js` | cache offline. **A ogni aggiornamento cambia `VERSIONE`**, sennò i telefoni tengono la vecchia |
 | `strumenti/artefatto.py` | prepara le pagine per gli artefatti (vedi sotto) |
 | `CNAME` | dominio blckmrkt.games |
+| `palestra.html` | porta a `classico.html?palestra`: tutti i combattimenti e minigiochi da provare uno per uno, con scritto quando escono (salvataggio a parte, `PAL` e `EV.palMenu` in classico.html) |
 | `CONSEGNA.md` | questo file |
 
 Clona con `git clone https://github.com/HarvinMarvin/BLCKMRKT.git`. Se non risponde, usa `add_repo`. Per spingere: `git push -q https://github.com/HarvinMarvin/BLCKMRKT.git main`. Messaggi di commit in italiano, che dicano cosa cambia per il giocatore.

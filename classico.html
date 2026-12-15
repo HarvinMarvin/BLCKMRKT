@@ -514,6 +514,7 @@ html.evon,html.evon body{overflow:hidden}
 #evl input[type=range]{display:block}
 
 .tradein{animation:tradeIn 1s ease-out both}@keyframes tradeIn{0%,60%{opacity:.35}100%{opacity:1}}
+html.evon #skill.on{z-index:9500}
 #skill{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(8,8,8,.86);padding:16px}
 #skill.on{display:flex}
 .skbox{width:min(520px,100%);height:min(720px,92dvh);display:flex;flex-direction:column;gap:8px;background:#1b1b1b;border:2px solid var(--gold);border-radius:16px;padding:14px}
@@ -3615,7 +3616,9 @@ const uid = p => p + (++G.n);
 function note(t) { G.log = G.log || []; G.log.unshift({ day:G.day, t }); if (G.log.length > 80) G.log.length = 80; }
 const nm = id => BY_ID[id].name;
 /* salvataggio su questo dispositivo: la partita sopravvive a una ricarica della pagina */
-const SAVE_KEY = 'black-market-beta08';
+const PAL = /palestra/.test(location.search + location.hash) || !!window.PALESTRA;   // 15/12: la palestra, ogni prova da sola
+const SAVE_KEY = 'black-market-beta08' + (PAL ? '-palestra' : '');
+if (PAL) try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
 const ON_SITE = /\/(classico|nuovo)(\.html)?$/.test(location.pathname);   // 15/12: sul sito (blckmrkt.games) c'è la pagina dei tre giochi
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) {} }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
@@ -7683,6 +7686,79 @@ function fuga(onEnd) {
     $('#evgo').onclick = play; $('#evno').onclick = closeLayer;
   }
 
+
+  /* ---------- 15/12: palestra · ogni combattimento e minigioco da solo, con scritto quando esce nel gioco. Non tocca la partita vera ---------- */
+  const PROVE_TXT = 'livelli ' + PROVE.join(', ');
+  const PLIST = [
+    ['Combattimenti', [
+      ['sfida', 'La sfida col rivale', `Ai livelli ${SFIDE.join(', ')}. Il rivale della tua fascia ti sfida per strada e non puoi rifiutare: si parte a pugni, a un certo punto tira fuori il coltello, alla fine va per la pistola. Un solo combattimento continuo.`],
+      ['pugni', 'Solo pugni', 'Nel gioco non esce da solo: è la prima parte della sfida. Qui per allenarti.'],
+      ['coltello', 'Solo coltello', 'Nel gioco non esce da solo: è la parte centrale della sfida, quando il rivale tira fuori il coltello.'],
+      ['pistola', 'Solo pistola', 'Nel gioco non esce da solo: è la fine della sfida, quando il rivale va per la pistola. Qui parti già col rivale ferito.']]],
+    ['Retate', [
+      ['sbirro', 'Lo sbirro', `Ai livelli ${RETATE.join(', ')}. L’amico sbirro ti avvisa della retata e ti chiede una cifra: paghi, provi a dargli meno, oppure scappi.`],
+      ['fuga', 'La fuga in macchina', 'Nelle retate, quando non paghi lo sbirro e scappi. Notte, pioggia, una volante che prova a chiuderti. Se ti prende, sequestro.']]],
+    ['Lavoretti', [
+      ['bilancia', 'La bilancia', `Uno dei lavoretti, ai ${PROVE_TXT}: escono a turno, ognuno 3 volte nella partita. Pesa la polvere d’oro giusta.`],
+      ['furgone', 'Il furgone', `Uno dei lavoretti, ai ${PROVE_TXT}. Carica le casse e molla quando passano i fari blu.`],
+      ['scanner', 'La dogana', `Uno dei lavoretti, ai ${PROVE_TXT}. Nascondi la merce dietro il metallo allo scanner.`],
+      ['fondo', 'Il doppiofondo', `Uno dei lavoretti, ai ${PROVE_TXT}. La merce giusta nel doppiofondo, e il coperchio si deve chiudere.`],
+      ['orig', 'La perizia', `Uno dei lavoretti, ai ${PROVE_TXT}. Tre pezzi uguali, solo uno è vero.`],
+      ['torre', 'Le piastre (la Torre)', `Uno dei lavoretti, ai ${PROVE_TXT}. Esce anche quando rifili un falso a un cliente in trattativa: una volta su due è la Torre, l’altra Persuadilo.`]]],
+    ['Altri', [
+      ['persuadi', 'Persuadilo', 'Quando rifili un falso a un compratore del bunker, quando lo rifili a un cliente in trattativa (una volta su due), e quando consegni un pezzo sotto la soglia che chiede il cliente (fino al 20% sotto).'],
+      ['camion', 'Caduto dal camion', 'A caso, circa una volta a settimana di gioco: un pezzo caduto dal camion. Rimetti a posto i 9 pezzi in 30 secondi e il pezzo è tuo, gratis.'],
+      ['padrino', 'Il pezzo del Padrino', 'Quando compri il pezzo per il Padrino: tre copie, una sola vera, con lo zoom a due dita. Se sbagli ti porti a casa un falso, che puoi ancora provare a rifilargli.']]]];
+  let palBand = 0, palIv = 0;
+  function palStop() {
+    if (stopCur) { stopCur(); stopCur = null; } clearInterval(palIv);
+    if (G.ui.pitch) G.ui.pitch = null; if (G.ui.sheet) closeSheet(); G.truck = null;
+    skillClose(); const sk = document.getElementById('skill'); if (sk) sk.style.zIndex = '';
+    const L = document.getElementById('evl'); if (L) L.style.display = '';
+  }
+  function palMenu() {
+    palStop(); openLayer('Palestra');
+    const chips = BANDS.map((b, i) => `<button class="btn btn-sm ${i === palBand ? 'btn-gold' : 'btn-ghost'}" data-b="${i}" style="flex:1 1 0;min-width:0;padding:0 4px">${b}</button>`).join('');
+    HOST.innerHTML = `${ON_SITE ? '<div class="row" style="margin-bottom:8px"><a class="btn btn-ghost btn-sm" href="./" style="text-decoration:none">Torna ai tre giochi</a></div>' : ''}<h2 style="margin:4px 0 6px">Tutti i combattimenti e i minigiochi</h2>
+      <p class="note" style="margin:0 0 12px">Qui li provi uno per uno, senza toccare la tua partita. Scegli la fascia: salendo diventano più difficili.</p>
+      <div class="row" style="gap:6px;margin-bottom:6px">${chips}</div><p class="note" style="margin:0 0 14px">Rivale di questa fascia: <b>${ROSTER[palBand].name}</b></p>
+      ${PLIST.map(([g, L]) => `<div class="eyebrow" style="margin:18px 0 8px">${g}</div>` + L.map(([k, t, w]) => `<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:17px">${t}</b><button class="btn btn-gold btn-sm" data-k="${k}">Gioca</button></div><p class="note" style="margin:6px 0 0"><b>Quando esce:</b> ${w}</p></div>`).join('')).join('')}`;
+    HOST.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { palBand = +b.dataset.b; palMenu(); });
+    HOST.querySelectorAll('[data-k]').forEach(b => b.onclick = () => palPlay(b.dataset.k));
+  }
+  function palPlay(k) {
+    if (stopCur) { stopCur(); stopCur = null; }
+    palStop(); band = palBand; const T = PLIST.flatMap(x => x[1]).find(x => x[0] === k);
+    openLayer('Palestra · ' + T[1]);
+    { const tt = document.getElementById('evtit'); tt.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px';
+      tt.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm" id="pquit">Esci</button>'); tt.querySelector('#pquit').onclick = palMenu; }
+    const L = document.getElementById('evl'), hide = on => { L.style.display = on ? 'none' : ''; };
+    const fine = (ok, why) => { hide(false); const sk = document.getElementById('skill'); if (sk) sk.style.zIndex = '';
+      if (stopCur) { stopCur(); stopCur = null; }
+      HOST.innerHTML = `<div class="card"><div class="big ${ok ? 'c-go' : 'c-risk'}" style="margin:6px 0">${ok ? 'Fatto' : 'Andata male'}</div>${why ? `<p class="note">${why}</p>` : ''}<p class="note">Era solo allenamento: la tua partita non cambia.</p></div>
+        <div class="row"><button class="btn btn-ghost" id="pback">Elenco</button><button class="btn btn-gold" id="pagain">Ancora</button></div>`;
+      $('#pback').onclick = palMenu; $('#pagain').onclick = () => palPlay(k); L.scrollTop = 0; };
+    const RV = ROSTER[band], ownSkill = () => { const sk = document.getElementById('skill'); if (sk) sk.style.zIndex = '9500'; };
+    if (k === 'sfida') return corpo(HOST, 'pugni', { unica:true, cutMul:.8, title:RV.name + ' ti sfida', intro:`${RV.who}<br>Si parte a pugni, poi tira fuori il coltello, alla fine la pistola.`, onEnd:r => fine(r.res === 'win', r.why) });
+    if (k === 'pugni' || k === 'coltello') return corpo(HOST, k, { title:k === 'pugni' ? 'Pugni' : 'Coltello', onEnd:r => fine(r.res === 'win', r.why) });
+    if (k === 'pistola') return corpo(HOST, 'coltello', { unica:true, him:24, title:'Pistola', intro:'Il rivale è già messo male e tra poco va per la pistola: aspetta il verde, swipe in su per estrarre, poi tocca il punto verde.', onEnd:r => fine(r.res === 'win', r.why) });
+    if (k === 'fuga') { HOST.innerHTML = ''; return fuga((ok, why) => fine(ok, why)); }
+    if (k === 'sbirro') { const sc = typPiece(band); return sbirro(HOST, r10(sc * 6), r10(sc * 9), 7, r => {
+      if (r.k === 'saved') return fine(true, `Hai pagato ${eur(r.paid)}: la retata tira dritto.`);
+      if (r.k === 'seize') return fine(false, 'Lo sbirro si è tenuto i soldi e la retata è partita lo stesso.');
+      HOST.innerHTML = ''; fuga((ok, why) => fine(ok, why)); }); }
+    if (MG[k] && k !== 'torre') { HOST.innerHTML = '<div id="mgh"></div>'; stopCur = MINI(HOST.querySelector('#mgh'), k, band, ok => { stopCur = null; fine(ok); }); return; }
+    if (k === 'torre') { HOST.innerHTML = ''; skillTorre({ hard:band >= 3, title:'Le piastre', sub:'Lascia la piastra: se regge sull’altra è fatta. Se cade, salta tutto.', win:'Regge!', lose:'È caduta' }, ok => fine(ok)); return ownSkill(); }
+    if (k === 'padrino') { const pool = CATALOG.filter(it => it.img && !it.set && !it.box && it.est >= 2000); const it = pool[Math.floor(rnd() * pool.length)];
+      HOST.innerHTML = ''; skillOrig(it, ok => fine(ok, ok ? 'Hai preso quello vero.' : 'Era un falso.')); return ownSkill(); }
+    if (k === 'persuadi') { const pool = CATALOG.filter(it => it.img && !it.set && !it.box); const it = pool[Math.floor(rnd() * pool.length)], u = uid('b');
+      G.bunker.push({ uid:u, itemId:it.id, cost:0, mine:true, incId:null, day:G.day, listed:false, fake:true, appraised:'falso' });
+      G.ui.pitch = { kind:'tr', u, cname:'Il cliente', boss:band >= 4, w:[.2, .18, .16, .13, .1][band], period:[1500, 1420, 1350, 1250, 1150][band], phase:'ready', after:hit => { G.bunker = G.bunker.filter(x => x.uid !== u); fine(hit, hit ? 'Ci è cascato.' : 'Se n’è accorto.'); } };
+      G.ui.pitch.zPer = G.ui.pitch.period * 1.9; G.ui.pitch.z = zonePos(G.ui.pitch, 0); hide(true); return openSheet('pitch', u); }
+    if (k === 'camion') { genTruck(); G.ui.tz = { phase:'ready' }; hide(true); openSheet('truck');
+      palIv = setInterval(() => { if (G.ui.sheet) return; clearInterval(palIv); const z = G.ui.tz || {}; G.truck = null; fine(z.phase === 'win', z.phase === 'win' ? `Rimesso a posto in ${z.secs} secondi.` : 'Troppo lento.'); }, 300); }
+  }
+
   /* ---------- retata ---------- */
   function retata() {
     openLayer('Retata');
@@ -7714,10 +7790,11 @@ function fuga(onEnd) {
     HOST.innerHTML = `<div class="card"><div class="big c-risk" style="margin:6px 0">Sequestro</div><p class="note">${why}</p><p>Non ti chiedono niente: decidono loro.</p></div><div class="row"><button class="btn btn-gold" id="evnx">Vediamo</button></div>`;
     $('#evnx').onclick = () => apply(rnd() < .5 ? 'bunker' : 'soldi');
   }
-  return { queue, maybeStart, SFIDE, RETATE };
+  return { queue, maybeStart, SFIDE, RETATE, palMenu };
 })();
 
 window.EVX = EV;
+if (PAL) setTimeout(() => EV.palMenu(), 0);
 window.BM = { get G() { return G; }, A, THEMES, payer, CFG, CATALOG, CITIES, CLIENTS, newGame: s => { newGame(s); render(); }, render, priceAt, matches, nextDay, elapsed, W, makeOffer, fillBoard, marketVal, fall, collect, lvGain, lvDrop, addDebt, toast, IMG, genTruck, closeSheet, art, feeOfPublic: c => feeOf(c), genSessionPublic: c => genSession(c), sigOkPublic: (s, it) => sigOk(s, it) };
 
 })();
@@ -7757,9 +7834,9 @@ function load() {
   ready = Promise.all([...Object.values(C.IM), ...Object.values(C.OM), ...Object.values(C.AI)].map(i => i.decode().catch(() => 0))); return ready;
 }
 return function (host, kind, LV, done) {
-  LV = Math.max(0, Math.min(4, LV | 0));
+  LV = Math.max(0, Math.min(4, LV | 0)); const ctl = { stop() { ctl.dead = true; } };   // 15/12: chi lo apre può anche fermarlo (palestra)
   host.innerHTML = '<div class="mgw" id="mgstage"><canvas id="mgcv"></canvas><div class="mghud"><div id="mghl"></div><div id="mghr" style="text-align:right"></div></div><div class="mgtbar"><i id="mgtb"></i></div><div class="mgov" id="mgov"><div class="mgbox" id="mgbox"><h2 id="mgovt"></h2><p id="mgovp"></p><button class="mggo" id="mgovb">OK</button></div></div></div>';
-  load().then(() => {
+  load().then(() => { if (ctl.dead) return;
 const $ = id => host.querySelector('#mg' + id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 let W = 0, H = 0, DPR = 1;
@@ -8255,9 +8332,11 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 let rw = 0, rh = 0; const ro = new ResizeObserver(() => { fit(); if (W === rw && H === rh) return; rw = W; rh = H; if (cur && state === 'intro') intro(); }); ro.observe(stage);
 let lastWin = false;
 function finish() { cancelAnimationFrame(raf); ro.disconnect(); state = 'gone'; done(lastWin); }
+ctl.stop = () => { cancelAnimationFrame(raf); ro.disconnect(); state = 'gone'; };
 fit();
 pick(kind);
   });
+  return () => ctl.stop();
 };
 })();
 </script>
