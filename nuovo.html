@@ -4441,8 +4441,8 @@ const A = {
   },
   buyBox() {
     const B = G.box; if (!B || G.state !== 'HUB') return;
-    if (!canPayInfo(B.price)) return toast('Non hai abbastanza, nemmeno col budget del cliente');
-    payInfo(B.price);
+    if (G.personal < B.price) return toast('La mystery box si paga solo coi soldi tuoi: non ti bastano');   // 21/12: mai col budget del cliente
+    G.personal -= B.price;
     const tot = B.items.reduce((s, x) => s + BY_ID[x.itemId].est, 0);
     B.items.forEach(x => G.bunker.push({ uid:uid('b'), itemId:x.itemId, cost:r10(B.price * BY_ID[x.itemId].est / tot), mine:true, incId:null, day:G.day, listed:false, fake:x.fake, appraised:null }));
     note(`Mystery box ${daA(B.origin)}: ${B.items.length} pezzi per ${eur(B.price)}`);
@@ -5523,7 +5523,7 @@ const HELP = [
     ['Banditore', 'Alla prossima visita in quella sala molti rivali si fanno da parte.']]],
   ['Gli imprevisti', [
     ['Caduto dal camion', 'Ricomponi il puzzle in 30 secondi e il pezzo è tuo, gratis. Se aspetti troppo, se lo prende un altro.'],
-    ['Mystery box', 'Pezzi a sorpresa a un prezzo che cambia ogni volta. Di solito vale un po’ più o un po’ meno di quanto la paghi. Ogni tanto, a caso, c’è il colpo (2-3 volte il prezzo) o la truffa (con dei falsi): la truffa ti costa meno di quanto ti dà il colpo.'],
+    ['Mystery box', 'Pezzi a sorpresa a un prezzo che cambia ogni volta. Di solito vale un po’ più o un po’ meno di quanto la paghi. Ogni tanto, a caso, c’è il colpo (2-3 volte il prezzo) o la truffa (con dei falsi): la truffa ti costa meno di quanto ti dà il colpo. Si paga solo coi soldi tuoi, mai col budget del cliente.'],
     ['Mercato della settimana', 'Per qualche giorno certe cose valgono di più, altre di meno.']]],
   ['Soldi e livello', [
     ['Livello', 'Sali solo consegnando ai clienti. Valgono di più i budget grandi, un bell’avanzo e la consegna veloce; consegnare all’ultimo vale meno. Ogni 20 livelli si aprono nuove sale e nuovi clienti.'],
@@ -5923,7 +5923,7 @@ function mysteryCard() {
   const left = B.exp - G.day;
   return `<div class="card informer" style="border-color:var(--gold)"><div class="ic-w gold">${ic('scatola')}</div><div><h3>Mystery box ${esc(daA(B.origin))}</h3>
     <p class="note">Contenuto sconosciuto: può esserci il colpo della vita, un mucchio di falsi o roba da poco. ${left <= 0 ? 'Ultimo giorno.' : `Resta ancora ${left} ${left === 1 ? 'giorno' : 'giorni'}.`}</p></div>
-    <div class="foot"><button class="btn btn-gold btn-sm" data-act="buyBox" ${canPayInfo(B.price) ? '' : 'disabled'}>Compra al buio · ${eur(B.price)}</button></div></div>`;
+    <div class="foot"><button class="btn btn-gold btn-sm" data-act="buyBox" ${G.personal >= B.price ? '' : 'disabled'}>Compra al buio · ${eur(B.price)}</button></div></div>`;
 }
 
 /* ---------- carte: ogni pezzo del bunker è una carta, la cornice dice la rarità ---------- */
@@ -6071,8 +6071,8 @@ function vResult() {
       <dl class="ask">${won ? `<div><dt>Hai pagato</dt><dd>${eur(R.price)}</dd></div><div><dt>Valore stimato</dt><dd>${eur(it.est)}</dd></div>` : `<div><dt>Pagato dal rivale</dt><dd>${eur(R.paidByRival)}</dd></div><div><dt>Hai speso</dt><dd>${eur(0)}</dd></div>`}<div><dt>${wLabel()}</dt><dd class="c-${wKind()}">${eur(W())}</dd></div></dl>
       ${fit ? `<div class="card" style="border-color:var(--gold)"><b class="c-gold">È il pezzo per ${esc(incName(fitInc))}.</b> <span class="muted">Se consegni ora ti tieni ${eur(fitInc.cash)}. Puoi anche cercare altri affari prima.</span></div>` : ''}
       <div class="dock"><div class="row">
-        ${left > 0 ? '<button class="btn btn-gold" data-act="next">Prossimo lotto</button>' : '<button class="btn btn-gold" data-act="leave">Torna alla mappa</button>'}
-        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}</div></div>
+        ${fit ? `<button class="btn btn-go" data-act="askDeliver" data-u="${R.entry}">Consegna</button>` : ''}
+        ${left > 0 ? '<button class="btn btn-gold" data-act="next">Prossimo lotto</button>' : '<button class="btn btn-gold" data-act="leave">Torna alla mappa</button>'}</div></div>
       <div class="under">${left > 0 ? `<button class="link" data-act="askLeave">Esci dalla sala</button>` : '<span class="note">Era l’ultimo lotto di questa seduta.</span>'}</div>
     </div></section>`;
 }
