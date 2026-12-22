@@ -3832,7 +3832,9 @@ const priceAt = (lot, t) => { const s = lot.step || 10, v = lot.start - (lot.sta
 /* tag "telefono>450": il cliente vuole un telefono con stima di almeno 450 € (budget coerente col pezzo) */
 const tagMin = tag => { const k = tag ? tag.indexOf('>') : -1; return k < 0 ? 0 : +tag.slice(k + 1); };
 const tagBase = tag => { const k = tag ? tag.indexOf('>') : -1; return k < 0 ? tag : tag.slice(0, k); };
-const kindMatch = (itemId, tag) => { const it = BY_ID[itemId]; if (!it || it.set || !tag) return false; const b = tagBase(tag); return b.startsWith('id:') ? itemId === b.slice(3) : it.tags.includes(b); };
+// 22/12: le varianti di stato sono lo stesso pezzo: cambia solo quanto vale
+const famOf = id => (BY_ID[id] && BY_ID[id].fam) || id;
+const kindMatch = (itemId, tag) => { const it = BY_ID[itemId]; if (!it || it.set || !tag) return false; const b = tagBase(tag); return b.startsWith('id:') ? famOf(itemId) === famOf(b.slice(3)) : it.tags.includes(b); };
 // il tag può arrivare come testo o come incarico: chi "non se ne intende" accetta anche un pezzo fino al 20% sotto la sua soglia (a tuo rischio)
 const tagOf = t => typeof t === 'string' ? t : t && t.tag;
 const minOf = t => tagMin(tagOf(t)) * (t && typeof t === 'object' && !t.boss ? 1 - CFG.naiveSlack : 1); // con un incarico vero: fino al 20% sotto si può provare (Persuadilo)
@@ -4986,7 +4988,7 @@ function trNew(sc) {
   const C = CHARS[sc.ch];
   const S = { sc, ch:sc.ch, C, reg:C.tu ? 'tu' : 'lei', V:sc.value, paid:sc.paid, budget:sc.budget, req:sc.req, item:sc.item,
     X:Math.min(sc.budget, r10(Math.max(sc.paid * 1.15, sc.value * 1.1))), H:null, trust:C.trust, pat:C.pat, used:{}, lastX:null, moves:[],
-    evDone:false, round:0, phase:'talk', log:[], seen:[], insulted:false, stance:'tengo', cost:0, swap:null, sim:sc.sim ?? .6 };
+    evDone:false, round:0, phase:'talk', log:[], seen:[], insulted:false, stance:'tengo', cost:0, swap:null, sim:sc.sim ?? .6, same:!!sc.same };
   say(S, 'lei', line(S, 'hello'));
   return S;
 }
@@ -5005,8 +5007,21 @@ function anchorP(S) {
 const clima = t => t <= 2 ? ['Gelo', 'gelo'] : t <= 4 ? ['Freddo', 'freddo'] : t < 6.5 ? ['Tiepido', 'tiepido'] : t < 8.5 ? ['Caldo', 'caldo'] : ['Rovente', 'rovente'];
 
 function priceLine(S, k) { const own = ((L[S.ch].p || {})[k] || []).filter(s => !S.seen.includes(s)); return fresh(S, own.length ? own : P_GEN[S.reg][k]); }
-function fresh(S, pool) { if (!pool || !pool.length) return ''; const f = pool.filter(s => !S.seen.includes(s)), l = f.length ? f : pool, s = pick(l); S.seen.push(s); return s; }
-function line(S, key) { const own = (L[S.ch] || {})[key]; return fresh(S, own); }
+// 22/12: se gli porti proprio il pezzo che chiede (solo meno pregiato), nessuno dice «non è quello»: si parla del prezzo
+const NOTSAME = /Al posto di \{c\}|al posto di \{c\}|Non ho \{c\}|on è \{c\}|\{c\} nei tempi|\{c\} adesso non c’è|per \{c\} (servirebbero|ci vorrebbero)|ci tenevo tanto a \{c\}|avrebbe trovato, \{c\}|attinenza con \{c\}|volevo \{c\}|chiesto \{c\}|onestà sui tempi|ciò che ho chiesto/;
+const SAME_FB = {
+  primo:{ lei:['Ecco quello che cercava: {p}. Vale meno di quanto pensava di spendere: glielo lascio a {x}.', 'È proprio il pezzo che mi ha chiesto, solo meno pregiato: {p}. Per lei, {x}.'], tu:['Ecco quello che cercavi: {p}. Vale meno di quanto pensavi di spendere: te lo lascio a {x}.', 'È proprio il pezzo che mi hai chiesto, solo meno pregiato: {p}. Per te, {x}.'] },
+  risp:{ lei:['Costa meno di quanto pensava di spendere: le restano {s} del suo budget.', 'Stesso pezzo, prezzo più basso: così le restano {s} in tasca.'], tu:['Costa meno di quanto pensavi di spendere: ti restano {s} del budget.', 'Stesso pezzo, prezzo più basso: così ti restano {s} in tasca.'] },
+  si:{ lei:['Vale meno di quanto pensavo di spendere, ma è proprio lui. D’accordo.', 'Non è il più pregiato, però è quello che volevo. Va bene.'], tu:['Vale meno di quanto pensavo, ma è proprio lui. Va bene.', 'Non è il più pregiato, però è quello che volevo. Ok.'] }
+};
+function sameFix(S, pool, key) {
+  if (!S.same || !pool || !pool.length) return pool;
+  const ok = pool.filter(s => !NOTSAME.test(s)); if (ok.length) return ok;
+  if (/^si/.test(key || '')) return SAME_FB.si[S.reg];
+  return pool.some(s => /\{s\}/.test(s)) ? SAME_FB.risp[S.reg] : pool.some(s => /\{x\}/.test(s)) ? SAME_FB.primo[S.reg] : [];   // reazione senza alternativa: si usa quella generica
+}
+function fresh(S, pool) { pool = sameFix(S, pool); if (!pool || !pool.length) return ''; const f = pool.filter(s => !S.seen.includes(s)), l = f.length ? f : pool, s = pick(l); S.seen.push(s); return s; }
+function line(S, key) { const own = (L[S.ch] || {})[key]; return fresh(S, sameFix(S, own, key)); }
 function fill(S, s, extra = {}) {
   return s.replace(/\{p\}/g, (m, o) => `<b>${o === 0 || /[.!?]\s*$/.test(s.slice(0, o)) ? S.item.charAt(0).toUpperCase() + S.item.slice(1) : S.item}</b>`).replace(/\{c\}/g, `<b>${S.req}</b>`).replace(/\{x\}/g, `<b>${eur(S.X)}</b>`)
     .replace(/\{y\}/g, `<b>${eur(S.H || 0)}</b>`).replace(/\{z\}/g, `<b>${eur(extra.z || 0)}</b>`).replace(/\{s\}/g, `<b>${eur(Math.max(0, S.budget - S.X))}</b>`);
@@ -5227,7 +5242,7 @@ Object.assign(A, {
     const T = G.ui.tr; if (!T) return; const e = G.bunker.find(x => x.uid === u), inc = incOf(T.incId); if (!e || !inc) return;
     const it = BY_ID[e.itemId], paid = e.mine || e.incId !== inc.id ? e.cost || 0 : 0;
     const sc = { ch:T.ch, value:Math.max(10, trVal(e)), paid, budget:inc.cash, req:esc(trReq(inc)), item:esc(/^.[A-Z]/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1)),
-      cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim:trSim(e.itemId, inc) };
+      cat:TR_TIPO[it.cat] || it.cat, kind:it.cat === 'animali' ? 'animale' : '', sim:kindMatch(e.itemId, inc.tag) ? Math.max(trSim(e.itemId, inc), .9) : trSim(e.itemId, inc), same:kindMatch(e.itemId, inc.tag) };
     T.u = u; T.iname = it.name; T.S = TRV.trNew(sc); T.S.tgt = T.S.X; T.phase = 'talk'; openSheet('tratta');
   },
   trBack() { const T = G.ui.tr; if (T && T.S && !T.S.round) { T.u = null; T.S = null; T.phase = 'pick'; openSheet('tratta'); } },
@@ -5704,8 +5719,8 @@ function vAste() {
     </div>`;
   }
   const hint = `<p class="note">La trasferta comprende ingresso e viaggio.${sel ? '' : ' Verdi in Italia, blu in Europa, viola nelle Americhe, terracotta in Africa, arancio in Asia.'}</p>`;
-  // ordine: aperte per costo, poi chiuse per giorni alla riapertura, poi da sbloccare per livello
-  const grp = c => { const s = G.sessions[c.id], f = feeOf(c); return c.rank > rank() ? [3, c.rank, f] : !s.open ? [2, s.reopen, f] : [0, f, 0]; };
+  // ordine (22/12): per valore dei pezzi dentro (fascia), dal più basso in su; nella stessa fascia prima le aperte (per costo), poi le chiuse
+  const grp = c => { const s = G.sessions[c.id], f = feeOf(c); return [c.rank, c.rank > rank() ? 2 : !s.open ? 1 : 0, c.rank > rank() || s.open ? f : s.reopen]; };   // 22/12: prima il valore dei pezzi (fascia), poi aperte/chiuse, poi costo
   const order = CITIES.slice().sort((a, b) => { const x = grp(a), y = grp(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   const list = order.map(c => { const st = cityStatus(c); return `<button class="${sel && sel.id === c.id ? 'sel' : ''} ${st.ok ? 'ok' : 'no'} ${st.cls === 'locked' ? 'lk' : ''}" data-act="sel" data-city="${c.id}"><span class="nm" style="--cc:${CITY_COL[c.id] || 'var(--ivory)'}">${c.name}<small class="band">${bandTxt(c)}</small></span><span class="st">${st.txt}</span></button>${sel && sel.id === c.id ? panel : ''}`; }).join('');
   return `<div class="stack">
@@ -5829,7 +5844,7 @@ function vBunker() {
 
 /* ---------- caduto dal camion ---------- */
 const truckBanner = () => { if (!G.truck) return ''; const left = G.truck.exp - G.day;
-  return `<button class="truckban" data-act="truckOpen"><span class="tb-ic">${ic('scatola')}</span><span class="tb-tx"><b>Caduto dal camion!</b><small>Puzzle da ${CFG.truck.secs} secondi · ${left <= 0 ? 'ultimo giorno' : left === 1 ? 'ancora domani' : `ancora ${left} giorni`}</small></span><span class="go">Prova →</span></button>`; };
+  return `<button class="truckban" data-act="truckOpen"><span class="tb-ic">${ic('scatola')}</span><span class="tb-tx"><b>Caduto dal camion!</b><small>Puzzle da ${CFG.truck.secs} secondi · ${left <= 0 ? 'ultimo giorno' : left === 1 ? 'ancora domani' : `ancora ${left} giorni`}</small></span><span class="go">Prova</span></button>`; };
 let tzT = 0;
 function tzGrid() {
   const z = G.ui.tz, box = $('#tz'); if (!z || !box || !G.truck) return; const it = BY_ID[G.truck.itemId], src = IMG[it.img];
@@ -5992,7 +6007,7 @@ function vLot() {
   // richieste dei compratori nel bunker che questo pezzo soddisfa (oltre agli incarichi dei clienti)
   const wantsHere = it.set ? [] : (G.wants || []).filter(w => wantFits(w, it.id)).sort((a, b) => b.f - a.f);
   const wantHint = wantsHere.length ? `<p class="wanthint">${ic('acquirente')}<span>Nel bunker lo cerca <b>${esc(wantsHere[0].buyer)}</b>${wantsHere.length > 1 ? (wantsHere.length === 2 ? ' · e un altro' : ` · e altri ${wantsHere.length - 1}`) : ''}. Quanto paga lo scopri solo quando hai il pezzo.</span></p>` : '';
-  const tag = (!fitAll.length && !cheapFor && wantsHere.length) ? '<span class="tag fit buyer">Ha un compratore</span>' : G.incs.length ? `<span class="tag fit ${fitAll.length ? (risky ? 'yes near' : 'yes') : 'no'}">${fitAll.length ? risky ? `Sotto soglia del ${Math.max(1, Math.round((1 - it.est / tagMin(fitAll[0].tag)) * 100))}% · ${esc(clientOf(fitAll[0].clientId).name)}` : (G.incs.length > 1 ? '✓ Per ' + fitAll.map(i => esc(incName(i))).join(', ') : '✓ Per l’incarico') : cheapFor ? `Vale troppo poco per ${esc(incName(cheapFor))}` : wantsHere.length ? 'Ha un compratore' : 'Non richiesto'}</span>` : (wantsHere.length ? '<span class="tag fit yes">Ha un compratore</span>' : '');
+  const tag = (!fitAll.length && !cheapFor && wantsHere.length) ? '<span class="tag fit buyer">Ha un compratore</span>' : G.incs.length ? `<span class="tag fit ${fitAll.length ? (risky ? 'yes near' : 'yes') : 'no'}">${fitAll.length ? risky ? `Sotto soglia del ${Math.max(1, Math.round((1 - it.est / tagMin(fitAll[0].tag)) * 100))}% · ${esc(clientOf(fitAll[0].clientId).name)}` : (G.incs.length > 1 ? '✓ Per ' + fitAll.map(i => esc(incName(i))).join(', ') : '✓ Per l’incarico') : cheapFor ? `Vale meno di quanto chiede ${esc(incName(cheapFor))} · puoi proporglielo` : wantsHere.length ? 'Ha un compratore' : 'Non richiesto'}</span>` : (wantsHere.length ? '<span class="tag fit yes">Ha un compratore</span>' : '');
   return `<section class="lot">${plate(it.id, lot.uid, lot.n, (lot.rare ? '<span class="tag rare">Pezzo raro</span>' : '') + (lot.grow ? '<span class="tag grow">Crescerà</span>' : '') + tag, sessColor(lot), lot.appraised)}
     <div class="info">
       <div class="eyebrow"><b>${c.name}</b> · ${venueOf(c)} · ${CATS[it.cat]}${mktChip(it.cat)}</div>
@@ -6008,7 +6023,7 @@ function vLot() {
       </div>
       <div class="dock">${paySwitch(fit)}<div class="actions">
         ${running ? `<button id="buyBtn" class="btn btn-gold" data-act="buy">Acquista ora</button>` : `<button class="btn btn-gold" data-act="start">Avvia asta</button>`}
-        <button class="btn btn-ghost" data-act="skip">Salta lotto →</button></div></div>
+        <button class="btn btn-ghost" data-act="skip">Salta lotto</button></div></div>
       <div class="under">${running ? '<span class="note kbd">Tasto S per saltare</span>' : `<button class="link" data-act="askLeave">Esci dalla sala</button>${lot.appraised ? '' : `<button class="btn btn-ghost btn-sm" data-act="appraiseLot" ${!canPayInfo(appraisalCost(it.id)) ? 'disabled' : ''}>${ic('perizia')}Chiama il perito · ${eur(appraisalCost(it.id))}</button>`}`}</div>
     </div></section>`;
 }
@@ -6046,7 +6061,7 @@ function vTrade() {
       <p id="offerHint" class="note" style="margin:4px 0 0"></p>`}
       <div class="actions">
         <button class="btn btn-go" data-act="tradeAccept" ${canAsk ? '' : 'disabled'}>Accetta ${eur(T.ask)}</button>
-        <button class="btn btn-ghost" data-act="tradeLeave">Lascia perdere →</button></div>
+        <button class="btn btn-ghost" data-act="tradeLeave">Lascia perdere</button></div>
       ${out || noCash ? '' : `<div class="under" style="margin-top:6px"><button class="link" data-act="allIn">All-in: offri tutto, ${eur(w)}</button>${canAsk ? '' : '<span class="note warn">Chiede più di quanto hai</span>'}</div>`}
     </div></section>`;
 }
@@ -6538,7 +6553,7 @@ function vBLot() {
     const mine = R.uid && B().bunker.find(x => x.uid === R.uid);
     const cb = mine ? cFor(mine.itemId).map(c => `<button class="btn btn-go" data-act="bClient" data-u="${mine.uid}" data-c="${c.id}">${mine.fake ? 'Rifilalo' : 'Vendilo'} ${esc(aN(c.name))} · ${eur(cOffer(c, mine))}</button>`).join('') : '';
     box = `<div class="bstamp"><span class="stampbig ${!won ? 'grey' : R.caught === false || R.kept ? 'red' : R.returned ? 'grey' : 'green'} slam">${!won ? 'Soffiato' : R.returned ? 'Restituito' : R.caught === false || R.kept ? 'Falso' : 'Tuo'}</span><p>${esc(R.after || txt)}</p></div>`;
-    dock = `<div class="actions${R.at ? ' tradein' : ''}">${cb}<button class="btn btn-gold" data-act="bSkip">${S.idx + 1 < S.lots.length ? 'Prossimo lotto' : 'Fine serata'}</button></div>`;
+    dock = `<div class="actions${R.at ? ' tradein' : ''}">${cb || '<span></span>'}<button class="btn btn-gold" data-act="bSkip">${S.idx + 1 < S.lots.length ? 'Prossimo lotto' : 'Fine serata'}</button></div>`;
   } else dock = `<div class="actions">${running ? '<button id="buyBtn" class="btn btn-gold" data-act="bBuy">Compra</button>' : '<button class="btn btn-gold" data-act="bStart">Avvia asta</button>'}<button class="btn btn-ghost" data-act="bSkip">Lascia andare</button></div>`;
   const shown = S.res ? S.res.price : lot.start;
   return `<section class="lot">${plate(it.id, lot.uid, lot.n, (lot.rare ? '<span class="tag rare">Pezzo raro</span>' : '') + tag, bDot(lot), null, S.phase === 'res' && S.res.kind === 'won')}
