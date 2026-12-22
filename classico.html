@@ -8002,7 +8002,7 @@ const fondo = { goal() { return [`${cap(this.hotName)} nel doppiofondo`, 'Poi il
   intro:['Il doppiofondo', 'La merce cade nella valigia. <b>Trascinala</b> per sistemarla: l’<b>arma</b> deve finire giù, nel doppiofondo, e il coperchio si chiude solo se <b>niente sporge</b> dal bordo. Hai poco tempo.'],
   init() {
     const { Engine, Bodies, Composite } = Matter;
-    this.e = Engine.create({ positionIterations:12, velocityIterations:10 }); this.e.gravity.y = 1.1; this.time = [30, 28, 25, 23, 21][LV];
+    this.e = Engine.create({ positionIterations:12, velocityIterations:10 }); this.e.gravity.y = 1.1; this.time = this.T0 = [30, 28, 25, 23, 21][LV];
     const iw = Math.min(W - 40, 330), ih = iw * .66; this.ix = (W - iw) / 2; this.iy = Math.max(H * .3, (H - ih) / 2 + ih * .25); this.iw = iw; this.ih = ih; this.ft = this.iy + ih * .76;
     const t = 120, S = { isStatic:true, friction:.6 };
     Composite.add(this.e.world, [Bodies.rectangle(W / 2, this.iy + ih + t / 2, iw + 2 * t, t, S), Bodies.rectangle(this.ix - t / 2, this.iy + ih / 2 - 300, t, ih + 600, S), Bodies.rectangle(this.ix + iw + t / 2, this.iy + ih / 2 - 300, t, ih + 600, S), Bodies.rectangle(W / 2, H + 40, W * 3, 80, S)]);
@@ -8027,12 +8027,13 @@ const fondo = { goal() { return [`${cap(this.hotName)} nel doppiofondo`, 'Poi il
     for (const i of this.items) { const b = i.b; if (this.drag && this.drag.b === b) continue; const q = Math.PI / 2, tgt = Math.round(b.angle / q) * q, d = tgt - b.angle; if (Math.abs(d) < .22 && b.speed < 1.5) Matter.Body.setAngle(b, b.angle + d * .08); }
     for (const i of this.items) { const b = i.b; if (b.position.y > this.iy + this.ih + 10 || b.position.x < this.ix - 5 || b.position.x > this.ix + this.iw + 5) { Matter.Body.setPosition(b, { x:this.ix + this.iw / 2, y:this.iy - 90 }); Matter.Body.setVelocity(b, { x:0, y:0 }); Matter.Body.setAngularVelocity(b, 0); if (this.drag && this.drag.b === b) this.drag = null; } }
     const lid = this.iy - 2, inside = this.items.every(i => i.b.bounds.min.y >= lid - 7 && i.b.position.x > this.ix && i.b.position.x < this.ix + this.iw);
-    const calm = this.items.every(i => i.b.speed < .25);
+    const calm = this.items.every(i => i.b.speed < .6);   // 22/12: con la pila che si assesta non era mai "ferma" abbastanza
     const hot = this.items.find(i => i.o.c === 'hot'), hotIn = hot && hot.b.position.y > this.ft;
     this.ok = { inside, hotIn };
     this.still = (!this.queue.length && !this.drag && calm && inside && hotIn) ? this.still + dt : 0;
     if (this.still > .8) return end(true, `Coperchio chiuso, ${this.hotName} è nel doppiofondo.`);
-    if (this.time <= 0) return end(false, !hotIn ? `${cap(this.hotName)} non era nel doppiofondo.` : 'Qualcosa sporgeva: il coperchio non si chiude.');
+    if (this.time <= 0) { if (!this.queue.length && inside && hotIn) return end(true, `Coperchio chiuso, ${this.hotName} è nel doppiofondo.`);   // 22/12: se allo scadere si chiude, hai vinto
+      return end(false, !hotIn ? `${cap(this.hotName)} non era nel doppiofondo.` : this.queue.length ? 'Non hai sistemato tutta la merce in tempo.' : 'Qualcosa sporgeva: il coperchio non si chiude.'); }
   },
   start(mx, my) { const hit = Matter.Query.point(this.items.map(i => i.b), { x:mx, y:my })[0]; if (hit) this.drag = { b:hit, p:{ x:mx, y:my }, dx:mx - hit.position.x, dy:my - hit.position.y }; },
   move(mx, my) { if (this.drag) this.drag.p = { x:mx, y:my }; },
@@ -8057,7 +8058,7 @@ const fondo = { goal() { return [`${cap(this.hotName)} nel doppiofondo`, 'Poi il
     const o = this.ok || {};
     $('hl').innerHTML = `<div class="mgnum" style="color:${o.hotIn ? 'var(--go)' : 'var(--ink)'}">${o.hotIn ? `${cap(this.hotName)} nel doppiofondo` : `${cap(this.hotName)} giù in fondo`}</div>`;
     $('hr').innerHTML = `<div class="mgnum" style="color:${o.inside ? 'var(--go)' : 'var(--risk)'}">${this.queue.length ? 'Arriva merce' : o.inside ? 'Si chiude' : 'Sporge'}</div>`;
-    $('tb').style.transform = `scaleX(${Math.max(0, this.time / 25)})`;
+    $('tb').style.transform = `scaleX(${Math.max(0, this.time / (this.T0 || 25))})`;
   }
 };
 
